@@ -1,0 +1,667 @@
+---@meta chrono944
+-- Chrono944 screen API: definitions for an editor, made from the firmware. https://docs.chrono944.com
+
+---The sums behind fades, slides and scrolling text.
+---
+---They work on the numbers given and read no clock: keep time with `dt` or `time.uptime()` and pass it in.
+---@class chrono944.anim
+anim = {}
+
+---How far a line too wide for its box is scrolled, `ms` into its scroll.
+---
+---Lines beside each other scroll together, starting and finishing at once: give each line its own overflow, and all of them the longest. The scroll is still for 2000 ms, goes across at about 20 pixels a second (taking 1000 ms at least), is still for 1500 ms, and goes round again. Draw the line at its box's left minus the result, inside a `gfx.clip` of the box.
+---@param overflow number How many pixels too wide this line is. 0 or less never moves.
+---@param longest number How many pixels too wide the widest of the lines is.
+---@param ms number How long the lines have been scrolling, in milliseconds.
+---@return integer # How many pixels to move the line left, from 0 to `overflow`.
+function anim.marquee(overflow, longest, ms) end
+
+---How far `ms` is through `duration`, from 0 to 1: a fade's level.
+---
+---`1 - anim.ramp(ms, duration)` fades out instead.
+---@param ms number The time since the fade began, in milliseconds.
+---@param duration number How long the fade takes, in milliseconds. 0 or less gives 1 at once.
+---@return number # 0 at the start, rising evenly to 1 at `duration` and staying there.
+function anim.ramp(ms, duration) end
+
+---Where a slide from one line of text to the next is, `ms` into it.
+---
+---The old text slides away and fades for 200 ms, then the new one slides in and fades up for 200 ms. From 400 ms on, it's at rest: 0, 1, true.
+---@param ms number The time since the change, in milliseconds.
+---@param way? string `"next"`: out to the left and in from the right. `"back"`: the other way round.
+---@return integer # How far to move the text sideways, in pixels.
+---@return number # How much of it shows, from 0 to 1, for `gfx.dither`.
+---@return boolean # True for the new text arriving, false for the old one leaving.
+function anim.swipe(ms, way) end
+
+---Reads the screen's own files: text, pictures, fonts and data.
+---
+---A screen reads only the files in its own bundle, the folder the Packer packed. Every file is checked against the checksum the bundle carries for it each time it's read, so a damaged file is never used.
+---
+---Reading is slow on the clock ([Limits](https://docs.chrono944.com/guide/limits)), so read in `enter` and keep what you read.
+---@class chrono944.bundle
+bundle = {}
+
+---Loads a font from the bundle, for the text calls.
+---
+---Put BDF fonts in the screen's folder: the Packer converts each to the clock's own font, stored as big.bdf.c94f for big.bdf, and `bundle.font("big.bdf")` loads it by the name you gave it. A font is up to 40 pixels tall, and draws the printable ASCII characters, from the space to `~` ([Bundles](https://docs.chrono944.com/guide/bundles)).
+---
+---Give the Font where `gfx.text`, `gfx.text_width` or `gfx.marquee` take a size, and it draws the text in its own letters.
+---
+---Reading is slow on the clock ([Limits](https://docs.chrono944.com/guide/limits)), so load a font once, in `enter` or the first time it's drawn, and keep it.
+---
+---Note: A file of that name the Packer didn't convert, such as a font added to the bundle some other way, is an error: pack the screen again.
+---@param path string The font's path as you named it, such as `"big.bdf"` or `"fonts/big.bdf"`: the bundle holds big.bdf as big.bdf.c94f, and that name works too.
+---@return Font|nil # The font, or nil if the bundle has no such file.
+function bundle.font(path) end
+
+---Loads a picture from the bundle, for `gfx.image`.
+---
+---Put PNG, GIF and BMP files in the screen's folder: the Packer converts each to the clock's own one-colour picture, stored as logo.png.c94i for logo.png, and `bundle.image("logo.png")` loads it by the name you gave it. A picture is up to 256 pixels a side and 16 KB once converted, and an animation up to 256 frames ([Bundles](https://docs.chrono944.com/guide/bundles)).
+---
+---Reading is slow on the clock ([Limits](https://docs.chrono944.com/guide/limits)), so load a picture once, in `enter` or the first time it's drawn, and keep it.
+---
+---Note: A file of that name the Packer didn't convert, such as a picture added to the bundle some other way, is an error: pack the screen again.
+---@param path string The picture's path as you named it, such as `"logo.png"` or `"art/car.gif"`: the bundle holds logo.png as logo.png.c94i, and that name works too.
+---@return Image|nil # The picture, or nil if the bundle has no such file.
+function bundle.image(path) end
+
+---Loads a data file from the bundle: the value its JSON holds, a table for an object or a list.
+---
+---Put `.json` files in the screen's folder, any but `manifest.json`: the Packer converts each to the Lua that makes the same table, under the same name, so `bundle.json("gears.json")` loads gears.json. In the table an object's keys are its fields and a list's items are numbered from 1. A JSON `null` is nil, so a list with one keeps its length but for a null at its end. Numbers are the clock's own ([Bundles](https://docs.chrono944.com/guide/bundles)). Lists and objects go up to 16 deep.
+---
+---It works at the top level too, so data can set the screen's name or settings. Each call reads the file again and makes a new table, and reading is slow on the clock ([Limits](https://docs.chrono944.com/guide/limits)): call it once, at the top level or in `enter`, and keep the table.
+---
+---Note: The data can't reach the screen's globals: it only gives back the file's value. A file the Packer didn't convert, or one with a mistake in it, is an error naming the file.
+---@param path string The file's path in the bundle, such as `"gears.json"` or `"data/cars.json"`.
+---@return any # What the file holds, or nil if the bundle has no such file.
+function bundle.json(path) end
+
+---Reads one of the bundle's files whole, as a string.
+---
+---Reading is slow on the clock ([Limits](https://docs.chrono944.com/guide/limits)), so read in `enter` and keep what you read.
+---
+---Note: A file that isn't the bytes its checksum says, damaged on its way to the clock or in its storage, is an error rather than read.
+---@param name string The file's path in the bundle, such as `"notes.txt"` or `"data/table.txt"`.
+---@return string|nil # The file's contents, or nil if the bundle has no such file.
+function bundle.read(name) end
+
+---The three buttons, A, B and C, read as they are now.
+---
+---A tap is the screen's when the button is let go, and comes as `screen.pressed`. B or C has a hold only when the screen's hints give it one, and holding A goes home unless the screen takes A's hold with `A_hold`. [Buttons](https://docs.chrono944.com/guide/buttons) has the rules.
+---@class chrono944.buttons
+buttons = {}
+
+---Whether the button is down now, so a screen can time a hold of its own.
+---
+---Only in a press the screen gets: not one that's bringing the hints back. Taps and the clock's own holds come as [screen.pressed](https://docs.chrono944.com/callbacks/pressed) and [screen.long_pressed](https://docs.chrono944.com/callbacks/long_pressed).
+---@param button string `"A"`, `"B"` or `"C"`.
+---@return boolean # True while it's down.
+function buttons.is_down(button) end
+
+---Live readings from the car's engine computer.
+---
+---Needs `"ecu"` in manifest.json's `uses`, which also keeps the engine computer connected while the screen shows. Each reading is a field: the latest value, or nil when there's no reading or the latest is more than 3 seconds old. Show nil as something other than zero: it means no reading, not a reading of 0.
+---
+---Reading is all a screen can do: nothing here sends anything to the engine computer.
+---@class chrono944.ecu
+ecu = {}
+
+---Ignition advance, in degrees before top dead centre.
+---@type integer|nil
+ecu.advance_deg = 0
+
+---Air-fuel ratio, to a tenth, such as 14.7.
+---@type number|nil
+ecu.afr = 0
+
+---Whether the engine computer is adding extra fuel just after a start.
+---@type boolean|nil
+ecu.after_start = false
+
+---Barometric pressure, in kPa.
+---@type integer|nil
+ecu.baro_kpa = 0
+
+---Battery voltage, to a tenth of a volt.
+---@type number|nil
+ecu.battery_v = 0
+
+---Boost control valve duty, in percent.
+---@type integer|nil
+ecu.boost_duty_pct = 0
+
+---The manifold pressure boost control aims for, in kPa.
+---@type integer|nil
+ecu.boost_target_kpa = 0
+
+---Whether an engine computer is connected and has sent a reading.
+---
+---While it's connected its readings can still be nil, when the latest is more than 3 seconds old: show those as out of date.
+---@type boolean
+ecu.connected = false
+
+---Coolant temperature, in °C.
+---@type integer|nil
+ecu.coolant_c = 0
+
+---Whether the engine is cranking on the starter.
+---@type boolean|nil
+ecu.cranking = false
+
+---Fuel pressure, in psi.
+---@type integer|nil
+ecu.fuel_psi = 0
+
+---The gear, as the engine computer reports it.
+---@type integer|nil
+ecu.gear = 0
+
+---Intake air temperature, in °C.
+---@type integer|nil
+ecu.iat_c = 0
+
+---Ignition timing taken out for knock, in degrees.
+---@type integer|nil
+ecu.knock_deg = 0
+
+---Manifold pressure, in kPa absolute (not boost).
+---@type integer|nil
+ecu.map_kpa = 0
+
+---Oil pressure, in psi.
+---@type integer|nil
+ecu.oil_psi = 0
+
+---Injector pulse width, in microseconds.
+---@type integer|nil
+ecu.pulse_width_us = 0
+
+---Engine speed, in revolutions a minute.
+---@type integer|nil
+ecu.rpm = 0
+
+---Whether the engine is running.
+---@type boolean|nil
+ecu.running = false
+
+---Road speed, in km/h.
+---@type integer|nil
+ecu.speed_kph = 0
+
+---How many times the engine computer has lost crank sync, 0 to 255.
+---@type integer|nil
+ecu.sync_loss = 0
+
+---Throttle position, in percent: 0 closed, 100 wide open.
+---@type integer|nil
+ecu.tps = 0
+
+---Volumetric efficiency from the fuel table, in percent.
+---@type integer|nil
+ecu.ve_pct = 0
+
+---Whether the engine computer is adding extra fuel while the engine warms up.
+---@type boolean|nil
+ecu.warmup = false
+
+---Draws on the clock's panel: shapes, text, images and effects.
+---
+---The panel is 128 by 52 pixels, one bit each, with (0, 0) at the top left; `gfx.width` and `gfx.height` hold those two numbers. It starts each frame blank. Anything drawn off it is cut off, and a coordinate with a fraction is rounded down.
+---
+---What has to be read belongs in y = 0 to 32: the hints cover y = 37 to 51 while they show ([Buttons](https://docs.chrono944.com/guide/buttons)).
+---
+---A text size is a height in pixels from 7 to 40, 12 if left out, or a face of letters all one width: `"fixed"` (Terminus Bold 16), `"fixed14"` or `"fixed20"`. `gfx.text` and `gfx.text_width` also take the clock face's own seven-segment digits, `"seg32"` and `"seg48"`, for numbers that look like the clock's: their digits are 25 and 37 pixels high, starting 4 and 6 pixels below the y given. [Designing a screen](https://docs.chrono944.com/guide/designing) says which to use. Check where text lands in the runner's picture: the runner draws every size as the clock does.
+---
+---Or give a Font where a size goes: `bundle.font` loads one of the screen's own, and every text call draws in its letters ([Bundles](https://docs.chrono944.com/guide/bundles)).
+---
+---Text is UTF-8, drawn in the clock's ASCII letters: accents are dropped ("Björk" shows Bjork), decorated letters show plain, and anything else shows as "?". With the owner's language pack on (in the phone app), accented letters, Greek, Cyrillic, everyday Chinese, Japanese and Korean, and a few symbols draw as themselves; Chinese, Japanese and Korean characters, and ★ ☆ ♡, take two letters' width. From size 20 up, and in a Font, accents are always dropped. A Font draws a character it hasn't as its own "?".
+---
+---So measure text with `gfx.text_width`, and lay out text that follows other text from the x `gfx.text` returns: one character can be several bytes, and some draw as more than one letter ("Ⅷ" draws VIII) or as one letter twice as wide.
+---
+---What `gfx.dither`, `gfx.clip` and `gfx.mark` set lasts until the call ends and is undone then, so each `draw` starts solid, with no clip and nothing marked.
+---@class chrono944.gfx
+gfx = {}
+
+---Unlights the whole panel, or one rectangle of it.
+---
+---The panel starts each frame blank, so this is for cutting a hole in what's already drawn, or for starting again after `gfx.mark`. Inside a `gfx.clip`, only what's inside the clip is cleared.
+---@param x? number The x of its left edge. Leave out all four to clear the whole panel.
+---@param y? number The y of its top edge.
+---@param w? number The width in pixels.
+---@param h? number The height in pixels.
+function gfx.clear(x, y, w, h) end
+
+---Keeps everything drawn after it inside one rectangle.
+---
+---It lasts until `gfx.clip()` with no arguments, or the end of the call. A new clip replaces the one before.
+---@param x? number The x of its left edge. Leave out all four to stop clipping.
+---@param y? number The y of its top edge.
+---@param w? number The width in pixels.
+---@param h? number The height in pixels.
+function gfx.clip(x, y, w, h) end
+
+---Fades from what `gfx.mark` kept to what's drawn now, `level` of the way.
+---
+---This fades one whole picture into another, such as one word into the next, which `gfx.dither` can't: a dither only adds or takes away what's drawn after it. Draw the old picture, mark it, clear and draw the new one, then dissolve. Outside the rectangle, if one is given, the panel stays as it's drawn now.
+---
+---Note: Needs a `gfx.mark()` earlier in the same call: without one it's an error.
+---@param level number How far from the marked picture to the new one, from 0 to 1.
+---@param x? number The x of the part to blend's left edge. Leave out all four for the whole panel.
+---@param y? number The y of its top edge.
+---@param w? number The width in pixels.
+---@param h? number The height in pixels.
+function gfx.dissolve(level, x, y, w, h) end
+
+---Shows whatever's drawn after it only part of the way, for fading it in or out.
+---
+---It uses the dither the clock's own screen changes use, and works on shapes, text, images and clears alike. It lasts until another `gfx.dither` or the end of the call. A dither only adds or takes away what's drawn after it; to fade one picture into another, use `gfx.mark` and `gfx.dissolve`.
+---@param level? number How much shows, from 0 (nothing) to 1 (all of it: solid again).
+function gfx.dither(level) end
+
+---Lights a whole rectangle.
+---@param x number The x of its left edge.
+---@param y number The y of its top edge.
+---@param w number The width in pixels.
+---@param h number The height in pixels.
+function gfx.fill(x, y, w, h) end
+
+---The panel's height in pixels: 52.
+---@type integer
+gfx.height = 0
+
+---Draws a picture from the bundle with its top left corner at x, y.
+---
+---Its light pixels are lit; its dark ones leave what's already drawn under them. A `gfx.clip` holds it and a `gfx.dither` fades it, as they do everything drawn.
+---
+---An animation draws the frame asked for: to play one, choose the frame by the time, from its `frame_ms`. To draw one part of a picture, such as one sprite of a sheet, give that part's rectangle in the picture: the part is drawn with its own top left corner at x, y, and anything of it past the picture's edges draws nothing.
+---@param image Image The picture `bundle.image` returned.
+---@param x number The x of its left edge.
+---@param y number The y of its top edge.
+---@param frame? integer Which frame to draw, from 1 to `image.frames`. Any other is an error.
+---@param sx? number The x of the part's left edge in the picture, from 0 at the picture's left. Give all four of sx, sy, sw and sh to draw a part, or none of them to draw all of it.
+---@param sy? number The y of the part's top edge in the picture, from 0 at its top.
+---@param sw? number The part's width in pixels.
+---@param sh? number The part's height in pixels.
+function gfx.image(image, x, y, frame, sx, sy, sw, sh) end
+
+---Draws a 1-pixel line from one point to another, both ends included.
+---@param x0 number The first point's x.
+---@param y0 number The first point's y.
+---@param x1 number The second point's x.
+---@param y1 number The second point's y.
+function gfx.line(x0, y0, x1, y1) end
+
+---Draws many lines in one call, much faster than `gfx.line` in a loop.
+---
+---For drawings made of hundreds of lines, such as a wireframe or a dial's ticks.
+---
+---Note: Up to 1024 lines a call. More, or a list whose length isn't a multiple of 4, is an error.
+---@param points table A flat list of numbers, four for each line: `{ x0, y0, x1, y1, x0, y0, x1, y1, ... }`.
+function gfx.lines(points) end
+
+---Keeps the panel as it is now, for `gfx.dissolve` to fade from.
+---
+---What it keeps lasts until the next `gfx.mark` or the end of the call.
+function gfx.mark() end
+
+---Draws text in a box, scrolling it when it's too wide to fit.
+---
+---Text that fits stands still, at the box's left or in its middle. Text that doesn't is cut off at the box's sides and scrolls: still for 2000 ms, across at about 20 pixels a second, still for 1500 ms, and round again.
+---
+---Note: To scroll two lines together, use `anim.marquee` with `gfx.clip` instead.
+---@param x number The x of the box's left edge.
+---@param y number The y of the text's top.
+---@param w number The box's width in pixels.
+---@param text string UTF-8 text.
+---@param size? integer|string|Font As for `gfx.text`, a Font included, but not `"seg32"` or `"seg48"`.
+---@param ms? number How long the text has been showing, in milliseconds: where it is in its scroll.
+---@param align? string `"center"` to centre text that fits. Anything else is an error.
+---@return boolean # Whether the text is too wide for the box, and so scrolls.
+function gfx.marquee(x, y, w, text, size, ms, align) end
+
+---Lights one pixel.
+---@param x number x, from 0 at the left.
+---@param y number y, from 0 at the top.
+function gfx.pixel(x, y) end
+
+---Draws a rectangle's 1-pixel outline.
+---@param x number The x of its left edge.
+---@param y number The y of its top edge.
+---@param w number The width in pixels.
+---@param h number The height in pixels.
+function gfx.rect(x, y, w, h) end
+
+---Draws the clock's own spinner, the turning ring of dots its update notice shows.
+---
+---The ring is 11 pixels across, its head going round once every 720 ms. It keeps its own time from the clock's uptime, so call it every frame you want it shown and it turns, with nothing to keep track of.
+---
+---Note: In a preview it turns with the preview's moment, so each frame draws the same every time.
+---@param x number The x of its centre.
+---@param y number The y of its centre.
+function gfx.spinner(x, y) end
+
+---Draws text with its top edge at y, and its left edge, middle or right edge at x.
+---
+---Warning: From size 20 up, accented letters lose their accents, even with the language pack on. If you can't know the text in advance, like a name the owner typed, use a size under 20 or a `"fixed"` face: every letter keeps its accents.
+---@param x number Where the text starts, or its middle, or where it ends, as `align` says.
+---@param y number The y of its top edge.
+---@param text string UTF-8 text. A number is drawn as its digits.
+---@param size? integer|string|Font A height from 7 to 40 pixels, a face: `"fixed"`, `"fixed14"` or `"fixed20"` (see gfx), the clock face's digits, `"seg32"` or `"seg48"`, which draw digits, `:`, `-` and spaces, or a Font of the screen's own from `bundle.font`.
+---@param align? string `"left"`, `"center"` or `"right"`. Centred, its middle is at x: `gfx.text(64, y, text, size, "center")` centres it on the panel. Right-aligned, its last character's cell ends just before x, gap after the letter included: at `gfx.width` the text sits against the panel's right edge, a pixel or so in. In a Font, its last character's advance ends at x.
+---@return integer # The x just past the text, where text drawn next can start.
+function gfx.text(x, y, text, size, align) end
+
+---Measures how wide text would draw, without drawing it.
+---
+---Use it to centre text, right-align it or check that it fits, never `#text` times a letter's width: one character can be several bytes, and some draw as more than one letter. The x `gfx.text` returns can be more: a pixel, for the gap after the last letter, and for the `seg32`/`seg48` faces, the rest of the last character's cell. In a Font it's how far its characters move the pen on, each by its advance, the same as `gfx.text` returns.
+---@param text string UTF-8 text. A number is measured as its digits.
+---@param size? integer|string|Font As for `gfx.text`.
+---@return integer # The width in pixels.
+function gfx.text_width(text, size) end
+
+---The panel's width in pixels: 128.
+---@type integer
+gfx.width = 0
+
+---Lines for finding out what a screen is doing.
+---
+---`log.warn` and `print` both write them. The runner prints them as they come. On the clock, the phone app's Developer mode shows the newest 4000 bytes of them on the screen's log, under why it last stopped, with a button to copy them, the screen showing or not. A line the same as the one just before it, while the screen shows, counts up rather than taking another. They're saved as the screen closes or stops, so everything printed since it opened is lost if the clock restarts while it shows: the log says why it stopped. Lua's own `warn` isn't there: use `log.warn`.
+---@class chrono944.log
+log = {}
+
+---Writes a line marked as a warning, kept with the screen's other lines.
+---@param text string The line. A number is written as its digits. Longer than 199 bytes, it's cut.
+function log.warn(text) end
+
+---What the driver's phone is playing, and the presses that control it.
+---
+---Needs `"media"` in manifest.json's `uses`. While the screen shows, the clock follows what the phone plays; leaving stops it.
+---
+---In a preview, `media.read` and `media.text` give a made-up song: playing, 81 seconds into 214.
+---@class chrono944.media
+media = {}
+
+---Skips to the next song once this call is over.
+---
+---A press the phone's player can't take does nothing (see `can` in MediaState). If a call asks for more than one press, the last one counts.
+function media.next() end
+
+---Goes back a song once this call is over.
+---
+---A press the phone's player can't take does nothing (see `can` in MediaState). If a call asks for more than one press, the last one counts.
+function media.prev() end
+
+---What the phone is playing now: the status, the song, how far in, and what each press would do.
+---
+---It's a new table each time, so keep what you want to compare later, such as `song`.
+---
+---Note: In a preview it's a made-up song: playing, 81 seconds into 214.
+---@return MediaState # What shows now.
+function media.read() end
+
+---The title and artist laid out for the panel, and how they're moving.
+---
+---The title has `...` after it when it was cut short. Spaces round both lines are gone, and tabs and other control characters are spaces. During a change of song the lines are the song leaving, then the one arriving, and `offset` and `level` say where they are in the slide.
+---
+---Note: In a preview it's the made-up song `media.read` gives, with the scroll time the preview's moment.
+---@return string|nil # The first line: the title, or the artist when there's no title. Nil with neither.
+---@return string|nil # The second line: the artist under a title, or nil.
+---@return integer # How long the lines have been scrolling, in milliseconds, for `anim.marquee`.
+---@return integer # How far to move them sideways during a change of song, in pixels; 0 at rest.
+---@return number # How much of them shows, from 0 to 1, for `gfx.dither` or `gfx.dissolve`; 1 at rest.
+function media.text() end
+
+---Plays or pauses once this call is over.
+---
+---A press the phone's player can't take does nothing (see `can` in MediaState). If a call asks for more than one press, the last one counts.
+function media.toggle() end
+
+---What a screen keeps for itself, from one time it opens to the next: a best lap, a count, a list.
+---
+---Set a field of `saved` as you would a table's, and it's still there the next time the screen opens, after the key has been off and the clock has restarted. Each screen has its own. Removing the screen from the clock removes them; an update of it keeps them.
+---@class chrono944.saved
+---@field [string] boolean|number|string|table|nil A value the screen keeps for itself, there again the next time it opens.
+saved = {}
+
+---The screen itself, and a way to open another.
+---
+---It's the ready-made table main.lua fills in ([Screen](https://docs.chrono944.com/types/Screen)).
+---
+---What a call asks happens once the call that asked is over, never inside it, and only on the screen that's showing.
+---@class chrono944.screen : Screen
+screen = {}
+
+---Whether the hint row is up now.
+---
+---False once the hints have hidden, or on a screen with none; always true while they're pinned.
+---@type boolean
+screen.nav_showing = false
+
+---Switches to another screen once this call is over, with the fade the menu uses.
+---
+---An ID no screen on the clock has, or a switch the clock can't make then (a notice is showing, or a switch is already on its way), does nothing, and the screen carries on. If a call asks more than once, the last one counts.
+---@param id string The screen's ID: an add-on's, or a built-in screen's ([How a screen runs](https://docs.chrono944.com/guide/how-a-screen-runs) lists them). Anything else opens nothing.
+---@param page? string Only `"time"`, with Settings' ID: opens Settings at its time editor, which comes back to this screen when it's left. Any other page is an error.
+function screen.switch_to(id, page) end
+
+---What the owner can change about a screen, on its page in the phone app.
+---
+---Declare them once at the top of main.lua with `settings.declare`, then read each as `settings.<key>`. A screen can't change its settings: only the owner can, from the phone app.
+---
+---A setting the owner changes reads its new value from the next frame. A screen that works something out from one redoes it in `settings_changed`.
+---@class chrono944.settings
+---@field [string] boolean|number|string A declared setting's value, as the owner set it on the phone.
+settings = {}
+
+---Declares the screen's settings: what the owner can change on its page in the phone app.
+---
+---Call it once, at the top of main.lua, before reading any setting. Each entry is a table (see Setting): its `key`, which is how it's read, its `type`, its `title` on the phone, its `default`, and what else its type needs. [Settings](https://docs.chrono944.com/guide/settings) has every type, how each reads, and pages and sections.
+---
+---A declaration has at most 16 settings, and 16 pages and sections besides, in 4088 bytes as the clock keeps it. A mistake in it is an error that names the setting.
+---@param list table The settings, pages and sections, in the order the phone shows them.
+function settings.declare(list) end
+
+---The clock itself: its firmware, its owner's units, the car's supply and its night dimming.
+---@class chrono944.system
+system = {}
+
+---A number that goes up each time this API gains something.
+---
+---The Packer packs a screen for the newest, and a clock won't add a screen newer than its firmware, so a screen never needs to check it.
+---@return integer # The number.
+function system.api() end
+
+---Whether the clock is dimmed for night now.
+---
+---With DIMMER on and the car's lights on, Chrono944 fades its panel to NIGHT from about an hour before sunset until about an hour after sunrise, and dims it at any hour with no location or time set. With NIGHT as bright as LEVEL, it's never dimmed.
+---@type boolean
+system.dimmed = false
+
+---The clock's firmware version, as text.
+---@return string # The version, such as `"1.0.14-beta"`.
+function system.firmware() end
+
+---The owner's temperatures, as Chrono944's settings say: `"fahrenheit"` or `"celsius"`.
+---@type string
+system.temperature = ""
+
+---The owner's units, as Chrono944's settings say: `"imperial"` or `"metric"`.
+---@type string
+system.units = ""
+
+---The car's voltage on the clock's ignition line, in volts to a tenth, such as `13.8`.
+---
+---It's a guide, good to a few tenths, not a meter. It's nil with the key off, which the clock can stay awake after.
+---@type number|nil
+system.voltage = 0
+
+---The time since the clock started, and the time of day.
+---
+---Both are the time the current call began, and don't move during it. So a script can't wait for time to pass inside a call: the wait would never end, and the call would be stopped after 500 ms. Keep count with `dt` in `update` instead.
+---@class chrono944.time
+time = {}
+
+---The date, or nil if the clock has never been told it.
+---
+---Note: In a preview it always says 2026-01-01, so a screen can draw its preview the same every time.
+---@return integer|nil # The year, or nil (and nothing else) if the clock has never been told the date.
+---@return integer # The month, 1 to 12.
+---@return integer # The day of the month, 1 to 31.
+---@return integer # The day of the week, 1 for Monday to 7 for Sunday.
+function time.date() end
+
+---The time of day, or nil if the clock has never been told the time.
+---
+---Show the hour as the owner chose: 3:41 on a 12-hour clock, with no AM or PM, and 15:41 on a 24-hour one.
+---
+---Note: In a preview it always says 9:44 on a 12-hour clock, with the seconds of the preview's moment (`t // 1000 % 60`), so a clock face can draw its preview the same every time.
+---@return integer|nil # The hour, 0 to 23, or nil (and nothing else) if the clock has never been told the time.
+---@return integer # The minute, 0 to 59.
+---@return integer # The second, 0 to 59.
+---@return boolean # Whether the owner chose a 12-hour clock in Settings (12/24 HOUR).
+function time.localtime() end
+
+---Milliseconds since the clock started.
+---
+---It counts from 0 again after about 24 days without a restart.
+---@return integer # Milliseconds, as the call began.
+function time.uptime() end
+
+---The screen's own named timers, counting up or down.
+---
+---They keep counting while other screens show, through the key being turned off, and through restarts: the time the clock was off is counted from its clock, so one that has never been told the time carries on from where it was. Each screen has its own, by name, and no other screen can see them. A new version of an add-on starts with none. A change is seen at once by `timer.read`. The clock writes them to flash at most every 10 seconds while they change, and at once as the screen closes, the clock sleeps or its time is changed, so a power cut, a crash or a restart the phone asks for can lose up to the last 10 seconds' changes. A power cut that also loses the clock's time can set a running timer back further: to when it was last written, which is soon after it last changed, or as the clock last slept.
+---@class chrono944.timer
+timer = {}
+
+---Whether a timer is running, its time, and whether a countdown has reached 0.
+---
+---One never started reads `false, 0, false`. A countdown reads the time left, and once that's 0 it's done and no longer running.
+---@param name string Its name.
+---@return boolean # Whether it's running.
+---@return integer # Its time in ms: counted, or for a countdown, left. At most 2,147,483,647, about 24.8 days, where it stops counting (still reading as running until it's stopped).
+---@return boolean # Whether a countdown has reached 0.
+function timer.read(name) end
+
+---Takes a timer back to never started.
+---
+---It's stopped, at 0, and no longer one of the screen's 8.
+---@param name string Its name.
+function timer.reset(name) end
+
+---Starts a timer, or carries a stopped one on.
+---
+---A new name makes a new timer, at 0. A screen has up to 8: `timer.reset` frees one. Starting one that's running changes nothing, unless `down_ms` gives it a new length. A countdown that has reached 0 starts again only after `timer.reset`, or with a longer `down_ms`.
+---@param name string Its name: text of 1 to 15 bytes, any characters but `\0`.
+---@param options? table|nil `{ down_ms = N }` makes it count down from N ms, 1 to 2,147,483,647, keeping what it has counted: a countdown given a longer length has that much more left, and one given a length it has already counted to is done at once.
+function timer.start(name, options) end
+
+---Stops a timer, keeping what it has counted. Stopping one that isn't running changes nothing.
+---@param name string Its name.
+function timer.stop(name) end
+
+---Writes its arguments as one line, kept with the screen's other lines (see `log`).
+---
+---Each is turned into text as `tostring` would, with a tab between them. A line longer than 199 bytes is cut.
+---@param ... any What to write.
+function print(...) end
+
+---Runs a Lua file from the bundle, once, and returns what it returned.
+---
+---A dot stands for a folder: `require("lib.maths")` runs `lib/maths.lua`. A second `require` of the same name returns the same value without running the file again. Only the bundle's own files can be required: there's nowhere else to look.
+---
+---Note: A file that isn't there is an error, and so is one required again while it's still loading, in a circle of requires. Like `bundle.read`, it's slow on the clock: require at the top level or in `enter`.
+---@param name string The module's name, without `.lua`, up to 40 characters.
+---@return any # What the file returned, or true if it returned nothing.
+function require(name) end
+
+---A font `bundle.font` loaded, for the text calls.
+---
+---Give it where `gfx.text`, `gfx.text_width` and `gfx.marquee` take a size. Its fields are read, never set.
+---@class Font
+---@field height integer Its height in pixels: every character's cell is this tall, from the y the text is drawn at.
+---@field baseline integer How many pixels below the top of the cell its letters stand on, with the tails of letters such as g and j below it. To line up text in two fonts by their letters, draw each at the same y minus its own baseline.
+
+---A picture `bundle.image` loaded, ready for `gfx.image`. Its fields are read, never set.
+---@class Image
+---@field width integer Its width in pixels.
+---@field height integer Its height in pixels.
+---@field frames integer How many frames it has: 1 for a still picture, more for an animation.
+---@field frame_ms table How long each frame shows, in ms, as a list from frame 1: the times the GIF gave its frames, and `{ 0 }` for a still picture. A new list each time it's read, so read it once and keep it.
+
+---What `media.read` returns: what the phone is playing now.
+---@class MediaState
+---@field status string `"connect"` (no phone), `"connecting"`, `"check_app"` (the phone's app isn't sharing what it plays), `"nothing"` (nothing playing) or `"showing"`.
+---@field status_text string Words for the status, such as `"CONNECT PHONE"`; `""` while a song shows.
+---@field title string The song's title as the phone sent it, in UTF-8; `""` for none.
+---@field artist string The artist as the phone sent it, in UTF-8; `""` for none.
+---@field title_cut boolean Whether the title was cut short, by the phone or because it's longer than the clock keeps.
+---@field song integer A number that changes with each new song, and not when the same song starts again.
+---@field direction string|nil `"next"` or `"back"` for the last change of song, when the clock could tell; nil otherwise.
+---@field playing boolean Whether it's playing, as the play and pause icons should show it. A press shows at once, before the phone answers, and a change the phone takes back within 500 ms never shows.
+---@field duration number|nil The song's length in seconds, or nil when no song shows or the phone hasn't said.
+---@field position number|nil How far into the song it is, in seconds, or nil when no song shows or the phone hasn't said.
+---@field bar_px integer|nil How many pixels of a song bar 126 pixels long are lit, or nil for no bar.
+---@field wait_px integer|nil The same for the bar while it's `"connecting"`: how much of the wait has passed, full when it gives up and says `"check_app"`. Nil otherwise.
+---@field can table `{ prev =, toggle =, next = }`: whether each press would do anything now.
+
+---The hint row's icons and holds: what `screen.nav` is set to, as the screen loads or as it runs.
+---
+---Each icon is named by a string: `none`, `up_arrow`, `down_arrow`, `left_arrow`, `right_arrow`, `fast_arrow`, `cancel`, `ok`, `back_chevron`, `wait`, `play`, `pause`, `edit`, `replay`, `timer`, `clock`, `prev` and `next`. A button left out has no icon.
+---
+---An icon can also be an [Image](https://docs.chrono944.com/types/Image) of your own, from `enter` on: one frame, up to 11 by 11 pixels. It's drawn as the built-in icons are, a smaller one centred on the row's height, and reading `screen.nav` back gives the same Image.
+---
+---The hints hide after 5 seconds with nothing pressed, and the press that brings them back does nothing else. Holding A goes home, and its hint is drawn for you, unless the screen takes A's hold with `A_hold`.
+---@class Nav
+---@field A string|Image|nil A's icon.
+---@field A_hold string|Image|nil Takes A's hold for the screen: holding A is then [screen.long_pressed("A")](https://docs.chrono944.com/callbacks/long_pressed), not home, and this icon is drawn after A's. The screen must keep another way to leave, such as a press that runs `screen.switch_to` with the menu's ID. The store's review looks for one, and holds a screen it finds none in for the store's owner. A screen that stops always lets holding A go home. Like home, it runs from hidden hints, which come up as it's held.
+---@field B string|Image|nil B's icon.
+---@field C string|Image|nil C's icon.
+---@field B_hold string|Image|nil The icon drawn after a slash in B's hint. It gives B the clock's own hold, with its bar and timing (see screen.long_pressed): `{ B = "ok", B_hold = "cancel" }` taps ok and holds cancel, and a hold with no tap icon shows a dash before the slash.
+---@field C_hold string|Image|nil The same for C.
+---@field pinned boolean|nil True keeps the hints up for as long as the screen shows, for hints that say what the screen is doing now, such as play or pause. Then every press is the screen's.
+---@field keep_y table|nil `{ first, last }`: a range of y, from 0 to 51, of the screen's own drawing to put back over the hint row. The hint row blacks out a margin round each icon, down to the panel's bottom; this range is drawn again after it, what you lit added to what it drew, so a line along the bottom stays whole under the icons: a song bar at y = 51 is `{ 51, 51 }`. `last` can't be less than `first`.
+
+---The ready-made `screen` table, which main.lua fills in and returns nothing.
+---
+---main.lua sets the screen's name and hints on it, and defines the functions the clock calls, as `function screen.draw()`.
+---
+---The top level that fills it in runs more than once, so it only says what the screen is: drawing and reading files belong in the functions ([How a screen runs](https://docs.chrono944.com/guide/how-a-screen-runs)). A `menu_name` or `nav` the clock can't take is an error like any other.
+---@class Screen
+---@field menu_name string|nil The menu's name: 1 to 15 characters of plain text (letters, digits, spaces and the usual punctuation), shown in capitals. Without it, the menu shows the manifest's `title` in capitals, cut to 15 characters, or ADD-ON if that leaves nothing. Two screens may have the same name.
+---@field nav Nav|nil The hint row's icons and holds. With none there's no hint row, and the screen gets every tap, as no press is needed to wake the hints; holding A still goes home.
+---@field summary string|nil The line the phone app shows under the screen's name: up to 31 characters of plain text. It can depend on the settings. A summary that's wrong never stops the screen: it just means no line, and the reason goes in the screen's log.
+---@field preview Screen.preview The phone app's moving picture of the screen, there from the start. Until it has a `draw` there's no preview, and the phone app shows an empty window. A preview that's wrong never stops the screen either.
+---@field enter fun()|nil Runs as the screen opens.
+---@field update fun(dt: integer)|nil Runs once a frame, before `draw`.
+---@field draw fun() Draws the screen, once a frame. Required.
+---@field exit fun()|nil Runs as the screen closes.
+---@field pressed fun(button: string)|nil Runs for a tap of A, B or C, given the button.
+---@field long_pressed fun(button: string)|nil Runs when a hold's bar fills, given the button.
+---@field settings_changed fun(key: string)|nil Runs when the owner has changed one of its settings.
+
+---@class Screen.preview
+---@field length_ms integer How long one loop is, in ms: more than 0, at most 20,000. 5000 if left out.
+---@field fps integer Frames a second, from 1 to 20. 20 if left out.
+---@field still_ms integer The moment of the loop shown while the rest loads, and with the phone set to reduce motion, in ms. Less than `length_ms`; 0 if left out.
+---@field draw fun(t: integer) Draws one moment of the loop.
+
+---One entry of the list `settings.declare` takes: a setting, a page or a section.
+---
+---Titles, help and units only ever show on the phone, so they can use any character but a zero byte; one like ° or é takes more than one byte. A text or choice setting's value is what the panel can draw: letters, digits, spaces and the usual symbols.
+---@class Setting
+---@field key string How the setting is read, as `settings.<key>`: a Lua name of up to 23 characters, not a keyword or `declare`. Required, and a page's too, which must differ from the keys of the pages beside it. A section has none.
+---@field type string Required: `"bool"`, `"number"`, `"choice"`, `"text"`, `"slider"`, `"pick"`, `"screen"`, `"time"`, `"date"`, `"page"` or `"section"`.
+---@field title string What the phone calls it, up to 32 bytes. Required, but for a section, whose title is its heading: a section with none has no words over it.
+---@field default boolean|number|string The value with nothing saved. Required for a setting, but for a screen, whose value is a screen's ID ([Opening another screen](https://docs.chrono944.com/guide/how-a-screen-runs)), and whose default is the menu's, `7d858bd9-4844-4ec6-b14e-f00f52619464`. It can be worked out in code. A pick's is one of its values; a time's is `"HH:MM"` and a date's `"YYYY-MM-DD"`.
+---@field help string A line under the title on the phone, up to 100 bytes.
+---@field min number|string A number's or a slider's lowest, required for both. A date's earliest, `"2000-01-01"` if left out.
+---@field max number|string A number's or a slider's highest, required for both. A date's latest, `"2099-12-31"` if left out. Text's longest, 1 to 31 characters, 31 if left out.
+---@field step number What one press of - or + moves a number by, or one notch a slider: 1 if left out. Its decimals are the number's: a step of 0.05 keeps two. With decimals, a number has at most 7 digits.
+---@field units string Shown after a number or a slider, up to 8 bytes, such as `"rpm"` or `"°C"`.
+---@field options table A choice's or a pick's 2 to 16 options. A choice's each have a `value`, plain text of up to 23 characters, which is what's read, and a `title`, which the phone shows. A pick's each have a number `value`, a `title`, and maybe a `summary`, what its row shows while it's picked (up to 32 bytes), and a `note`, a grey line under it (up to 100 bytes). A pick's values may have up to 7 decimals and 7 digits in all, and no two may be the same.
+---@field max_from string A slider's: the key of a slider declared before it. This one then reads no higher than that one, and the phone stops it there, but what the owner set is kept: raise the other again and it's back.
+---@field shown_while string Any setting's, page's or section's: the key of a `bool` declared before it. The phone shows this one only while that switch is on. It reads the same either way.
+---@field settings table A page's or a section's, required: what's on it, a list like the one `settings.declare` takes, of one entry at least.
+---@field icon string A page's: the name of the phone app's icon for its row, such as `"gauge"`, `"sun"` or `"moon"`: letters, digits and underscores, up to 23 characters. One the phone app doesn't have shows as a plain one, so a name an older app doesn't know is safe.
+---@field summary string A page's: the key of a setting on it, or on a page inside it, whose value its row shows.

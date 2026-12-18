@@ -1,0 +1,41 @@
+# Chrono944 screen API
+
+> Lua screens for Chrono944, a replacement clock for the Porsche 944: what a screen can call, and how it runs.
+
+## Guides
+
+- [Getting started](https://docs.chrono944.com/guide/getting-started)
+- [The runner](https://docs.chrono944.com/guide/runner)
+- [How a screen runs](https://docs.chrono944.com/guide/how-a-screen-runs)
+- [Where code runs](https://docs.chrono944.com/guide/where-code-runs)
+- [Buttons](https://docs.chrono944.com/guide/buttons)
+- [Bundles](https://docs.chrono944.com/guide/bundles)
+- [Settings](https://docs.chrono944.com/guide/settings)
+- [Previews](https://docs.chrono944.com/guide/previews)
+- [Install links](https://docs.chrono944.com/guide/install-links)
+- [Publishing](https://docs.chrono944.com/guide/publishing)
+- [Designing a screen](https://docs.chrono944.com/guide/designing)
+- [Limits](https://docs.chrono944.com/guide/limits)
+- [Lua](https://docs.chrono944.com/guide/lua)
+- [Using an AI assistant](https://docs.chrono944.com/guide/ai-tools)
+
+## Reference
+
+- [anim](https://docs.chrono944.com/anim): The sums behind fades, slides and scrolling text.
+- [bundle](https://docs.chrono944.com/bundle): Reads the screen's own files: text, pictures, fonts and data.
+- [buttons](https://docs.chrono944.com/buttons): The three buttons, A, B and C, read as they are now.
+- [ecu](https://docs.chrono944.com/ecu): Live readings from the car's engine computer.
+- [gfx](https://docs.chrono944.com/gfx): Draws on the clock's panel: shapes, text, images and effects.
+- [log](https://docs.chrono944.com/log): Lines for finding out what a screen is doing.
+- [media](https://docs.chrono944.com/media): What the driver's phone is playing, and the presses that control it.
+- [saved](https://docs.chrono944.com/saved): What a screen keeps for itself, from one time it opens to the next: a best lap, a count, a list.
+- [screen](https://docs.chrono944.com/screen): The screen itself, and a way to open another.
+- [settings](https://docs.chrono944.com/settings): What the owner can change about a screen, on its page in the phone app.
+- [system](https://docs.chrono944.com/system): The clock itself: its firmware, its owner's units, the car's supply and its night dimming.
+- [time](https://docs.chrono944.com/time): The time since the clock started, and the time of day.
+- [timer](https://docs.chrono944.com/timer): The screen's own named timers, counting up or down.
+- [All calls](https://docs.chrono944.com/all)
+
+## Optional
+
+- [Everything in one file](https://docs.chrono944.com/llms-full.txt): the guides and the whole reference, as Markdown
