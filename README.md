@@ -3,7 +3,7 @@
 Everything you need to write a screen for Chrono944, the replacement clock for the Porsche 944.
 
 The docs are at https://docs.chrono944.com. This repository is made from the same build, once for
-each firmware release; this copy is from firmware 1.0.23-beta.
+each firmware release; this copy is from firmware 1.0.24-beta.
 
 ## What's here
 

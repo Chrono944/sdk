@@ -8,8 +8,8 @@
 
 /**
  * `bytes` in tenths of `unit` bytes, rounded up, as "4.0" or "16.1", so a size only just over a limit
- * never reads as the limit itself; counted in whole numbers as the runner counts them, so both say the
- * same of any size.
+ * never reads as the limit itself; counted in whole numbers, as the firmware's own tools count them, so
+ * all say the same of any size.
  * @param {number} bytes
  * @param {number} unit
  */
@@ -52,6 +52,12 @@ export const words = Object.freeze({
     notText: (/** @type {string} */ field) => `${field} in manifest.json must be text`,
     idNotAUuid: "id in manifest.json must be a UUID, like 3f2a8c1e-5b7d-4e9a-9c61-0d4b2f7e8a13: remove it, and packing writes a new one",
     idIsBuiltIns: "id in manifest.json is a built-in screen's: remove it, and packing writes one of the screen's own",
+    // Its "net", the sites a screen's web requests go to (api 11), as the clock reads it.
+    netNotAList: (/** @type {number} */ most) => `net in manifest.json must be a list of up to ${most} sites, each once`,
+    netNotAHost: (/** @type {string} */ host, /** @type {number} */ most) =>
+      `net in manifest.json names ${JSON.stringify(host)}, which isn't a public site's host: lowercase, with a dot, up to ${most} characters, no scheme, port or path`,
+    netNeedsUses: `net in manifest.json needs "net" in uses`,
+    netNeedsApi: (/** @type {number} */ api) => `net in manifest.json needs api ${api} or newer`,
     // A warning: a description longer than the clock keeps.
     descriptionCut: (/** @type {number} */ size, /** @type {number} */ max) =>
       `description in manifest.json is ${size} bytes, and Chrono944 keeps ${max} (about 250 characters): it will cut it at a whole word`,

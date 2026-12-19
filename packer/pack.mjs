@@ -31,7 +31,7 @@ import { zip } from "./zip.mjs";
 
 export { PackError } from "./errors.mjs";
 export { IMAGE_MODES } from "./image.mjs";
-export { API_VERSION, KNOWN_FEATURES, MANIFEST_TEXT, MAX_DESCRIPTION_BYTES, MAX_MANIFEST_BYTES, MAX_MANIFEST_DEPTH, MAX_MANIFEST_VALUES, OLDEST_API_VERSION, withNewId } from "./manifest.mjs";
+export { API_VERSION, KNOWN_FEATURES, MANIFEST_TEXT, MAX_DESCRIPTION_BYTES, MAX_MANIFEST_BYTES, MAX_MANIFEST_DEPTH, MAX_MANIFEST_VALUES, MAX_NET_HOST_CHARS, MAX_NET_HOSTS, NET_API_VERSION, OLDEST_API_VERSION, PRIVATE_HOST_ENDINGS, isNetHost, withNewId } from "./manifest.mjs";
 export { unzip, zip } from "./zip.mjs";
 
 export const MAX_ENTRIES = 32;
@@ -39,7 +39,7 @@ export const MAX_NAME_CHARS = 48;
 /**
  * The most an add-on's file can be: what the store takes (test/firmware.test.mjs holds the two together),
  * and more than a clock's storage holds. A bundle bigger is refused, and a folder whose files come to more
- * before any is read (folder.mjs), by the runner too.
+ * before any is read (folder.mjs), by the firmware's own tools too.
  */
 export const MAX_BUNDLE_BYTES = 4 * 1024 * 1024;
 
@@ -47,7 +47,7 @@ export const MAX_BUNDLE_BYTES = 4 * 1024 * 1024;
 const megabytes = (/** @type {number} */ bytes) => `${tenthsUp(bytes, 1024 * 1024)} MB`;
 
 /**
- * What the Packer says of a folder whose files come to `bytes`, over MAX_BUNDLE_BYTES, as the runner says it.
+ * What the Packer says of a folder whose files come to `bytes`, over MAX_BUNDLE_BYTES, as the firmware's own tools say it.
  * @param {number} bytes
  */
 export function tooBigFolder(bytes) {
@@ -128,8 +128,8 @@ export async function pack(files, options = {}) {
 
 /**
  * Whether the Packer converts a file of this name, whatever its bytes: a picture (.png, .gif, .bmp), a
- * font (.bdf) or data (any .json but the manifest), the end of its name in any case. The runner keeps a
- * copy, for a folder it packs without Node, which its own test holds to this one.
+ * font (.bdf) or data (any .json but the manifest), the end of its name in any case. The firmware's own
+ * tools keep a copy, for a folder they pack without Node, which their test holds to this one.
  * @param {string} name
  */
 export function isConvertedName(name) {

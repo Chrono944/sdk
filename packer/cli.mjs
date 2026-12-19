@@ -5,11 +5,11 @@
 //     node cli.mjs my_screen                  writes my_screen.c944s beside the folder
 //     node cli.mjs my_screen -o out.c944s
 //     node cli.mjs my_screen --builtin        one of the firmware's own screens: no id, nothing written
-//     node cli.mjs my_screen --no-write       nothing written into the folder: the runner's way
+//     node cli.mjs my_screen --no-write       nothing written into the folder, to pack it only to run it
 //
 // What it packs is pack.mjs's, exactly as the Packer page packs it. On a first pack it writes the new
 // id into the folder's manifest.json, as the page does where the browser lets it, unless --no-write
-// says to leave the folder alone, as the runner does when it packs a folder only to run it. A refusal
+// says to leave the folder alone, for a tool that packs a folder only to run it. A refusal
 // writes nothing: a bundle already there stays as it was, and the manifest gains no id.
 //
 // Its exit says which: 0 packed, 1 refused (what the Packer refuses, said on stderr), 2 a wrong command

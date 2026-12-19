@@ -1,6 +1,6 @@
 # Chrono944 screen API
 
-The reference, from firmware 1.0.23-beta. Online: https://docs.chrono944.com
+The reference, from firmware 1.0.24-beta. Online: https://docs.chrono944.com
 
 # Getting started
 
@@ -80,13 +80,7 @@ end
 
 ## Try it
 
-The [runner](https://docs.chrono944.com/guide/runner) runs a screen on your computer with the clock's own drawing code, and saves what it draws:
-
-```
-runner my_screen --frames 120 --shot out.png
-```
-
-This runs the screen and saves its last frame as `out.png`. `--press C@60` taps C on frame 60.
+The [Playground](https://docs.chrono944.com/playground) runs a screen in your browser on the clock's own code. Paste `main.lua` into it, or open your screen's folder there, and press Run. Tap C under its panel to reset the count.
 
 ## Put it on a clock
 
@@ -98,68 +92,6 @@ Then add the file to the clock from the phone app. If you packed it on a compute
 
 - **Publish it** from the phone app, and anyone with the app can find it there. [Publishing](https://docs.chrono944.com/guide/publishing) has the rules.
 - **Link to it.** A get.chrono944.com link adds a `.c944s` from any https site to a clock in one tap ([Install links](https://docs.chrono944.com/guide/install-links)).
-
-# The runner
-
-The runner runs a screen on your computer with the clock's own drawing code and fonts, and saves what it draws as a picture. It and the template folder come in the [Chrono944 SDK](https://github.com/Chrono944/sdk).
-
-```
-runner my_screen --shot out.png
-```
-
-That runs 60 frames, or as many as `--frames` gives, and saves the last as `out.png`, the panel scaled up. An error prints as `main.lua:12: what went wrong`, with a traceback, and the runner exits with an error code. Run `runner` on its own to list its options.
-
-With [Node.js](https://nodejs.org) installed, the runner packs every folder through the [Packer](https://docs.chrono944.com/pack), with the same checks as the Packer page. Without it, the runner packs a folder itself, without those checks, and can't run one with pictures, fonts or data to convert. A packed `.c944s` runs either way.
-
-## Options
-
-| Option | | Left out |
-|---|---|---|
-| `--frames 120` | How many frames to run | 60 |
-| `--dt 16` | Milliseconds a frame | 16 |
-| `--press A@30` | Taps A on frame 30 |  |
-| `--hold B@10-40` | Holds B from frame 10 to 40, judged as the clock judges a press |  |
-| `--ecu rpm=3000` | An engine reading. Give it once for each |  |
-| `--media title=X` | What the phone plays: status, title, artist, playing, duration or position |  |
-| `--setting big=true` | A saved setting, read as the screen declares it |  |
-| `--time 14:05:00` | The time of day as the run starts, moving on with its frames as the clock's does. Without it, the clock has never been told the time; with it and no --date, the date is the preview's |  |
-| `--date 2027-06-01` | The date, for time.date. With it and no --time, the time is midnight |  |
-| `--hours 24` | The owner's 12 or 24 hour clock | 12 |
-| `--units metric` | The owner's units, for system.units: imperial or metric. Without it, imperial |  |
-| `--temperature celsius` | The owner's temperatures, for system.temperature: fahrenheit or celsius. Without it, fahrenheit |  |
-| `--voltage 13.8` | The car's supply in volts, for system.voltage. Without it, nil, as with the key off |  |
-| `--dimmed true` | Whether the clock is dimmed for night, for system.dimmed. Without it, false |  |
-| `--saved laps.sav` | The saved values the screen starts from, a file as the clock keeps them, such as --save-to writes. Without it, none, as on a clock just made |  |
-| `--save-to laps.sav` | Writes the screen's saved values, as the run leaves them, to this file, as the clock keeps them |  |
-| `--as-store-run 2` | Runs the screen as the store's run 1, 2 or 3 of it with no engine and nothing playing, frames and all: 1 with the clock's own settings the other way and no time, 2 after a restart (give it --saved) and 3 fresh, both today at a random time |  |
-| `--shot out.png@45` | Saves the frame after the @, counting from 0, or the last frame without one. Give it once for each picture |  |
-| `--scale 4` | Picture pixels for each panel pixel | 4 |
-| `--preview frames` | Draws the preview instead, a picture a frame, into the folder it names |  |
-| `--limit 1500000` | Lua instructions a call may run before it is stopped; a load may run more | 1,500,000 |
-| `--timeout 20` | Seconds a call may take on your computer before it is stopped | 20 |
-
-## Hints and holds
-
-The runner draws the hint row as the clock does, so take a shot in the first 5 seconds, before the hints hide, to see what they cover. A hold's bar shows while `--hold` counts.
-
-A screen's timers start with none at each run and count by `--dt`. The runner prints them after every call that changes them.
-
-A screen's saved values start with none at each run, as on a clock just made, or from a file `--saved` names. The runner prints them after every call that changes them, with how many of the 4000 bytes they take, and `--save-to` writes them as the run leaves them, a screen that stopped included, in the clock's own format.
-
-The time moves on as the frames run, from `--time`, as the clock's does.
-
-## The store's check
-
-`--as-store-run` runs a screen as one of the store's three runs of it with no engine computer and nothing playing ([Publishing](https://docs.chrono944.com/guide/publishing) says what they are): `1` with the clock's own settings the other way and the time unknown, `2` after a restart and `3` fresh, both today at a random time. Each is the store's 120 frames, the hint row hiding halfway. To see a refusal that starts "after a restart, with the values it saved":
-
-```
-runner my_screen --as-store-run 1 --save-to my_screen.sav
-runner my_screen --as-store-run 2 --saved my_screen.sav
-```
-
-## What it can't tell you
-
-It's far faster than the clock, so it can't time a screen: [Limits](https://docs.chrono944.com/guide/limits) says what it counts instead, and the budget to aim for.
 
 # How a screen runs
 
@@ -251,7 +183,7 @@ function screen.draw()
 end
 ```
 
-A table taken from `saved` and changed in place is kept too, checked as the call ends. Updating the add-on keeps its saved values, and removing it removes them. The runner prints them each time a call changes them, and the Playground keeps them for its next run until you clear them.
+A table taken from `saved` and changed in place is kept too, checked as the call ends. Updating the add-on keeps its saved values, and removing it removes them. The [Playground](https://docs.chrono944.com/playground) prints them each time a call changes them, and keeps them for its next run until you clear them.
 
 ## Opening another screen
 
@@ -273,7 +205,7 @@ A screen setting reads as one of these IDs too ([Settings](https://docs.chrono94
 
 A screen stops at its first error that nothing catches (`pcall` catches one). The panel shows the screen's name over STOPPED, and holding A goes home as always. The error goes in the screen's log, and the phone app shows it and warns that the screen stopped. In the app's Developer mode, which tapping Version on Settings > About turns on, that page shows what the screen printed too (see `log`).
 
-`print` and `log.warn` write their own lines, never the log of why it stopped. The runner prints them as they come.
+`print` and `log.warn` write their own lines, never the log of why it stopped. The [Playground](https://docs.chrono944.com/playground) shows them as they come.
 
 Nothing a screen does should be able to restart the clock. A screen that restarts the clock twice in a row is switched off until it or the clock's firmware is updated, or until one of its settings is changed.
 
@@ -405,7 +337,7 @@ end
 
 ## Leave room for them
 
-While it's showing, the hint row covers y = 37 to 51, in the panel's corners and middle. While a hold counts, its bar shows above that button's hint, up to y = 33. So what has to be read belongs in y = 0 to 32. The runner's pictures show the row as the clock draws it.
+While it's showing, the hint row covers y = 37 to 51, in the panel's corners and middle. While a hold counts, its bar shows above that button's hint, up to y = 33. So what has to be read belongs in y = 0 to 32. The [Playground](https://docs.chrono944.com/playground) draws the row as the clock does.
 
 The hint row draws a black margin round each icon, down to the panel's bottom. `keep_y = { first, last }` draws that range of y from your screen again on top of the hint row, so a line along the bottom stays whole under the icons. A song bar at y = 51 uses `keep_y = { 51, 51 }`. `last` can't be less than `first`.
 
@@ -581,7 +513,7 @@ When the phone app sends an add-on, the clock checks it before the owner says ye
 - one packed for newer firmware than the clock's: the phone app says the clock needs an update first;
 - an add-on past the 16 a clock holds, or one that needs more room than the clock has.
 
-Anything else is added, whether it works or not. One that doesn't work is added, and the phone app says it stopped working, with the reason in its log: a load over 2 seconds, an error as it loads, more memory than it may have, or a file that doesn't match its checksum. The runner is the place to find that out first.
+Anything else is added, whether it works or not. One that doesn't work is added, and the phone app says it stopped working, with the reason in its log: a load over 2 seconds, an error as it loads, more memory than it may have, or a file that doesn't match its checksum. The [Playground](https://docs.chrono944.com/playground) is the place to find that out first.
 
 # Settings
 
@@ -808,7 +740,7 @@ In a preview, every `settings.<key>` reads the default it was declared with, wha
 
 ## Limits
 
-A preview runs in 256 KB of memory, with 3 times the size of the bundle's `.lua` files, 20 times the size of its data files and the size of its pictures and fonts on top. On the clock, each call to `draw` must take under 40 ms. A frame that runs over once is drawn again; twice running and the preview is broken. The runner can't judge that, being far faster than the clock, so keep a preview's frame much smaller than one of the screen's own.
+A preview runs in 256 KB of memory, with 3 times the size of the bundle's `.lua` files, 20 times the size of its data files and the size of its pictures and fonts on top. On the clock, each call to `draw` must take under 40 ms. A frame that runs over once is drawn again; twice running and the preview is broken. A computer is far faster than the clock and can't judge that, so keep a preview's frame much smaller than one of the screen's own.
 
 The clock draws previews while any screen shows, a Lua one included, if the preview's memory comes to 1 MB or less. One that needs more waits until no Lua screen is showing.
 
@@ -816,14 +748,9 @@ The clock draws previews while any screen shows, a Lua one included, if the prev
 
 A preview that's wrong never stops the screen. A `preview` that isn't a table, has no `draw` or has a number out of range, a `draw` that raises an error, and a frame over either limit all mean no picture. The screen's log says why, and the app doesn't warn that the screen stopped, because it didn't. The clock then remembers the preview as broken, and doesn't draw it again until the add-on changes or the clock's firmware is updated.
 
-## Check it in the runner
+## Check it
 
-```
-mkdir frames
-runner my_screen --preview frames
-```
-
-This writes each frame as `frames/frame_000.png` onwards and prints how many there are. Then it draws every frame again on its own, in a shuffled order and a fresh state, and fails if any comes out different. Add `--setting` values to check that `length_ms`, `fps` and `still_ms` stay the same with them as on factory settings.
+The [Playground](https://docs.chrono944.com/playground) doesn't draw previews. Add the screen to a clock: the phone app shows its preview as the clock draws it. When you publish, the store draws it too, and shows a screen whose preview is broken by its last frame ([Publishing](https://docs.chrono944.com/guide/publishing)).
 
 # Install links
 
@@ -873,7 +800,7 @@ You publish under the author name you chose in the phone app. The app asks for o
 
 The server takes a file the clock would take, and is stricter:
 
-- **It runs.** A file whose checksums don't match, or that stops or breaks the [limits](https://docs.chrono944.com/guide/limits), is refused. The server runs the top level, the preview, and the screen for 120 frames with no engine computer and nothing playing, then again with each feature the manifest asks for. Each of those runs three times: with the clock's own settings the other way (voltage, units, temperature, dimming) and the time unknown; after a restart, from what the first run saved; and fresh. The last two have today's date at a random time. A refusal that starts "after a restart, with the values it saved" came from the second. The runner's `--as-store-run` runs each of the three on your computer. The review sees every frame, the hint row up for the first half and hidden for the second, and a screen with no preview is shown in the catalog by its last frame.
+- **It runs.** A file whose checksums don't match, or that stops or breaks the [limits](https://docs.chrono944.com/guide/limits), is refused. The server runs the top level, the preview, and the screen for 120 frames with no engine computer and nothing playing, then again with each feature the manifest asks for. Each of those runs three times: with the clock's own settings the other way (voltage, units, temperature, dimming) and the time unknown; after a restart, from what the first run saved; and fresh. The last two have today's date at a random time. A refusal that starts "after a restart, with the values it saved" came from the second. The [Playground](https://docs.chrono944.com/playground) keeps saved values from one run to the next, so it can show that too: run the screen with those settings the other way, then again. The review sees every frame, the hint row up for the first half and hidden for the second, and a screen with no preview is shown in the catalog by its last frame.
 - **`id` is its own.** Never one of the samples', and never one another author published under. The first account to publish an `id` keeps it, even after unpublishing.
 - **`version` is there, and new.** 1 to 15 bytes with no control characters. Each version is published once, so raise it for each new one.
 - **`title` is there.** It mustn't be empty once cut to 31 bytes. The app shows it with the `description`. The author it shows is your account's author name, not the manifest's `author`.
@@ -916,7 +843,7 @@ Dither only for movement: a fade in or out with [`gfx.dither`](https://docs.chro
 
 Whatever the driver has to read belongs in y = 0 to 32, above the hints and a hold's bar ([Buttons](https://docs.chrono944.com/guide/buttons)).
 
-Check where text really lands in the runner's picture, not by arithmetic. Its lit pixels don't start exactly at the `x` and `y` you give, and each face sits a little differently.
+Check where text really lands in the [Playground](https://docs.chrono944.com/playground), not by arithmetic. Its lit pixels don't start exactly at the `x` and `y` you give, and each face sits a little differently.
 
 ## Type
 
@@ -924,7 +851,7 @@ Check where text really lands in the runner's picture, not by arithmetic. Its li
 
 - 7 to 11 are small hand-drawn faces, for labels that matter less.
 - 12 to 19 are Terminus Bold at its own pixel size, with lowercase and a clear M and W.
-- From 20 up the font is scaled. It's at its best with digits and short capitals you've checked in the runner.
+- From 20 up the font is scaled. It's at its best with digits and short capitals you've checked in the Playground.
 
 For text you can't know in advance, such as a song title or a label the owner types, use a fixed face: `"fixed"` (Terminus Bold 16), `"fixed14"` or `"fixed20"`. They're hand-drawn pixel fonts that draw every letter cleanly, and letters take the same width, so you can tell how many will fit: 8 pixels each at `"fixed"`.
 
@@ -957,10 +884,10 @@ Think of a 1980s Porsche instrument, not a phone: few elements, plain type, noth
 
 ## Before you share it
 
-- Run it with no engine computer, and with `--ecu` values at both ends of their range.
+- Run it in the [Playground](https://docs.chrono944.com/playground) with no engine computer, and with engine readings at both ends of their range.
 - Press every button, tap and hold.
-- Take a shot of the first frame, as the screen opens: `--frames 1 --dt 0`, so `update(0)` has run and no time has passed.
-- Run it with `--dt 200`, since `dt` is real time and a slow frame can be long.
+- Make the first frame whole. It's drawn straight after `enter` and `update(0)`, before any time has passed.
+- Make sure a long `dt` works: `dt` is real time, and a slow frame can be long.
 - Try every text at its longest.
 
 # Limits
@@ -995,7 +922,7 @@ A call past its time limit, or too much memory, stops the screen as an error doe
 
 **Memory:** A screen whose bundle would need more than a screen may have doesn't start at all, and its log says "not enough memory to start". If the top level runs out of memory when the clock starts, the menu shows the manifest's title in capitals instead of the screen's `name`.
 
-**A slow load** says "Took over 2 seconds to load." in the log. The runner names the line where it stopped one for running too many Lua instructions.
+**A slow load** says "Took over 2 seconds to load." in the log. The [Playground](https://docs.chrono944.com/playground) names the line where it stopped one for running too many Lua instructions.
 
 **A preview over its limits** never stops the screen: there's just no picture, and a line in the log ([Previews](https://docs.chrono944.com/guide/previews)).
 
@@ -1003,9 +930,9 @@ A call past its time limit, or too much memory, stops the screen as an error doe
 
 ## Staying well inside them
 
-The runner can't time the clock, so it counts Lua instructions instead. It stops a call after 1,500,000, and a load after 4 times that, as an estimate of the clock's limits, and it reports the worst call it saw.
+The Playground can't time the clock, so it counts Lua instructions instead. It stops a call after 1,500,000, and a load after 4 times that, as an estimate of the clock's limits. Stop the screen and it reports the worst call it saw.
 
-500 ms is the most, not the aim. At 60 frames a second a frame has about 16 ms, so aim for under 100,000 Lua instructions a frame, in the runner's count. The count doesn't see the work inside a library call, so long strings and big `gfx.lines` calls cost more than they look. `gfx.lines` is still far cheaper than a loop of `gfx.line`.
+500 ms is the most, not the aim. At 60 frames a second a frame has about 16 ms, so aim for under 100,000 Lua instructions a frame, in the Playground's count. The count doesn't see the work inside a library call, so long strings and big `gfx.lines` calls cost more than they look. `gfx.lines` is still far cheaper than a loop of `gfx.line`.
 
 Making new tables every frame costs garbage collection later. Make them once, in `enter`, and reuse them.
 
@@ -1021,7 +948,7 @@ Screens are written in Lua 5.4. Most of the language and its standard library ar
 - The libraries `math`, `string`, `table`, `utf8` and `coroutine`.
 - The base library: `pcall`, `error`, `assert`, `type`, `tostring`, `tonumber`, `pairs`, `ipairs`, `select`, `setmetatable`, `collectgarbage` and the rest, but for the few below.
 - `require`, which loads Lua files from the screen's own bundle ([Bundles](https://docs.chrono944.com/guide/bundles)).
-- `print`, which the runner prints and the phone app's Developer mode shows (see `log`).
+- `print`, which the [Playground](https://docs.chrono944.com/playground) and the phone app's Developer mode show (see `log`).
 
 ## What isn't
 
@@ -1068,13 +995,13 @@ Lua calling Lua can go far deeper than any screen needs. Recursion through C sto
 
 # Using an AI assistant
 
-An AI assistant can write a good screen if it knows what exists and checks its work in the runner. Left to guess, it reaches for files, the operating system or a framework, and none of those is there.
+An AI assistant can write a good screen if it knows what exists and each version is run in the [Playground](https://docs.chrono944.com/playground). Left to guess, it reaches for files, the operating system or a framework, and none of those is there.
 
 ## What to give it
 
 - **These docs.** [All calls](https://docs.chrono944.com/all) is everything a screen can call, and the guides say how a screen runs and what makes a good one. Tell it that nothing else exists.
 - **The template folder**, to start from.
-- **The runner**, so it can see what it drew.
+- **What the Playground shows**: what the panel draws, and what the console prints.
 
 ## A brief to start from
 
@@ -1093,9 +1020,9 @@ coroutine, and Chrono944's calls. No io, os, network or other libraries.
 
 Work like this:
 1. Start from the template: a folder holding main.lua and manifest.json.
-2. After every change, run the screen in the runner and look at the
-   picture it saves:
-       runner my_screen --frames 120 --shot out.png
+2. After every change, give me the whole main.lua. I run it in the
+   Playground, https://docs.chrono944.com/playground, on the clock's
+   own code, and tell you what the panel shows and what it prints.
 3. Fix every error it prints before going on.
 
 Unless I say otherwise, follow these design rules:
@@ -1117,7 +1044,7 @@ Don't publish anything: I'll do that.
 
 ## How it should work
 
-Every change goes through the [runner](https://docs.chrono944.com/guide/runner), which runs the screen on the clock's own drawing code and fonts, as the brief says. Its picture is the panel, scaled up: look at it, change something, run it again. An error prints with the line it was on, and so does a call stopped for running too many Lua instructions. Its guide lists the options for pressing buttons, faking engine readings, settings and the time.
+Every change goes through the [Playground](https://docs.chrono944.com/playground), as the brief says. It runs the screen on the clock's own code, with its buttons, and the car, phone and settings as you set them. An error prints with the line it was on, and so does a call stopped for running too many Lua instructions. Tell the assistant what the panel shows, and paste in what the console prints.
 
 When it looks right, you pack it with the [Packer](https://docs.chrono944.com/pack), which makes the `.c944s` file. It refuses what the clock would refuse. The first time it packs a folder it gives it an `id`, saved into `manifest.json` or shown as a line to add. That `id` should be left alone, and taken out of a copied folder so the copy becomes a screen of its own.
 
@@ -1129,11 +1056,11 @@ The brief carries the design rules. Beyond them, the points an assistant most of
 - **The top level runs more than once**, with little memory and few calls. It declares settings and says what the screen is called. Tables are built in `enter`, files read in `enter` and kept.
 - **Settings change while the screen shows.** Anything worked out from one in `enter` is worked out again in `settings_changed`. A setting's `key` is what its value is saved under, so renaming it starts it again from its default. Keep the list short.
 - **A preview's `draw(t)` depends on `t` alone**, on factory settings, and its last frame runs on into its first.
-- **Each call is small.** A call is stopped at 500 ms, and the clock is far slower than a computer: under 100,000 Lua instructions a frame in the runner's count. No new tables every frame, no file read every frame.
+- **Each call is small.** A call is stopped at 500 ms, and the clock is far slower than a computer: under 100,000 Lua instructions a frame in the Playground's count. No new tables every frame, no file read every frame.
 - **`__gc` doesn't run when the screen closes.** Cleanup goes in `exit`.
 - **List in `uses` only what it uses.** The owner sees the list before adding the screen.
 
-[Designing a screen](https://docs.chrono944.com/guide/designing) ends with a list of checks to run before sharing a screen. The clock won't catch a broken screen for you: it refuses only a file it can't take at all, and adds anything else, which the phone app says stopped working if it fails. The runner is where to find that out.
+[Designing a screen](https://docs.chrono944.com/guide/designing) ends with a list of checks to run before sharing a screen. The clock won't catch a broken screen for you: it refuses only a file it can't take at all, and adds anything else, which the phone app says stopped working if it fails. The Playground is where to find that out.
 
 ## What stays yours
 
@@ -1465,7 +1392,7 @@ The panel is 128 by 52 pixels, one bit each, with (0, 0) at the top left; `gfx.w
 
 What has to be read belongs in y = 0 to 32: the hints cover y = 37 to 51 while they show ([Buttons](https://docs.chrono944.com/guide/buttons)).
 
-A text size is a height in pixels from 7 to 40, 12 if left out, or a face of letters all one width: `"fixed"` (Terminus Bold 16), `"fixed14"` or `"fixed20"`. `gfx.text` and `gfx.text_width` also take the clock face's own seven-segment digits, `"seg32"` and `"seg48"`, for numbers that look like the clock's: their digits are 25 and 37 pixels high, starting 4 and 6 pixels below the y given. [Designing a screen](https://docs.chrono944.com/guide/designing) says which to use. Check where text lands in the runner's picture: the runner draws every size as the clock does.
+A text size is a height in pixels from 7 to 40, 12 if left out, or a face of letters all one width: `"fixed"` (Terminus Bold 16), `"fixed14"` or `"fixed20"`. `gfx.text` and `gfx.text_width` also take the clock face's own seven-segment digits, `"seg32"` and `"seg48"`, for numbers that look like the clock's: their digits are 25 and 37 pixels high, starting 4 and 6 pixels below the y given. [Designing a screen](https://docs.chrono944.com/guide/designing) says which to use. Check where text lands in the [Playground](https://docs.chrono944.com/playground): it draws every size as the clock does.
 
 Or give a Font where a size goes: `bundle.font` loads one of the screen's own, and every text call draws in its letters ([Bundles](https://docs.chrono944.com/guide/bundles)).
 
@@ -1899,11 +1826,75 @@ function screen.draw()
 end
 ```
 
+## json
+
+JSON text to Lua values and back.
+
+For reading what a web request answers, and for writing what it sends. Strict JSON both ways: text that isn't JSON doesn't decode, and a value JSON can't spell doesn't encode. Works anywhere, in a preview too.
+
+### `json.decode(text) -> any|nil, string|nil`
+
+The value JSON text spells, as Lua: for reading a web answer's `body`.
+
+Objects become tables keyed by their names, lists become tables numbered from 1, `null` becomes nil and `true` and `false` booleans. A number is an integer when it's whole and fits one, and a float otherwise. Lists and objects go 16 deep at most.
+
+Text that isn't JSON gives nil and the reason, such as `"unexpected character at byte 12"`.
+
+Works in: load, live, draw, preview
+
+Since API 11
+
+Arguments:
+
+- `text` (string): The JSON, such as a web answer's `body`.
+
+Returns:
+
+1. any|nil: The value, or nil when the text isn't JSON (or is `null`).
+2. string|nil: Why it isn't JSON, or nil when it is.
+
+Note: A `null` in a list leaves its place empty, so `#` may not count past it.
+
+```lua
+local forecast = json.decode('{"name":"Tonight","temperature":41,"wind":["5 mph","NW"]}')
+
+function screen.draw()
+  gfx.text(0, 4, forecast.name .. " " .. forecast.temperature .. "F", "fixed")
+  gfx.text(0, 24, forecast.wind[1] .. " " .. forecast.wind[2], "fixed")
+end
+```
+
+### `json.encode(value) -> string`
+
+The JSON text for a Lua value: for a request's body, or to keep a table as text.
+
+A table numbered 1 to n with nothing else in it is written as a list; any other table, an empty one included, as an object, whose keys must all be text. nil is `null`. Lists and objects go 16 deep at most.
+
+A function, a table inside itself, a number that isn't finite or text that isn't UTF-8 is an error.
+
+Works in: load, live, draw, preview
+
+Since API 11
+
+Arguments:
+
+- `value` (any): The value: nil, a boolean, a number, text or a table of these.
+
+Returns string: Its JSON, with no spaces.
+
+```lua
+local text = json.encode({ name = "boost", peaks = { 12, 14.5, 9 } })
+
+function screen.draw()
+  gfx.text(0, 4, #text .. " bytes", "fixed")
+end
+```
+
 ## log
 
 Lines for finding out what a screen is doing.
 
-`log.warn` and `print` both write them. The runner prints them as they come. On the clock, the phone app's Developer mode shows the newest 4000 bytes of them on the screen's log, under why it last stopped, with a button to copy them, the screen showing or not. A line the same as the one just before it, while the screen shows, counts up rather than taking another. They're saved as the screen closes or stops, so everything printed since it opened is lost if the clock restarts while it shows: the log says why it stopped. Lua's own `warn` isn't there: use `log.warn`.
+`log.warn` and `print` both write them. The [Playground](https://docs.chrono944.com/playground) shows them as they come. On the clock, the phone app's Developer mode shows the newest 4000 bytes of them on the screen's log, under why it last stopped, with a button to copy them, the screen showing or not. A line the same as the one just before it, while the screen shows, counts up rather than taking another. They're saved as the screen closes or stops, so everything printed since it opened is lost if the clock restarts while it shows: the log says why it stopped. Lua's own `warn` isn't there: use `log.warn`.
 
 ### `log.warn(text)`
 
@@ -2010,6 +2001,84 @@ Plays or pauses once this call is over.
 A press the phone's player can't take does nothing (see `can` in MediaState). If a call asks for more than one press, the last one counts.
 
 Works in: live, draw
+
+## net
+
+Web requests, made for the screen by the owner's phone.
+
+The clock has no network of its own. A request goes to the phone app, which makes it and sends the answer back to `screen.response`. A screen can only reach the sites manifest.json's `net` lists, by https, and addresses the owner typed into its secret settings. When the owner adds the screen, the phone app shows those sites and asks whether it may use the network; the owner can change that at any time, and the phone app keeps a list of every request each screen made.
+
+Passwords, keys and addresses are secret settings (see Setting): the owner types them on the phone, which fills them into a request where it says `"{name}"`, and only where that secret's `to` allows. The clock and the screen never see them.
+
+### `net.phone() -> string`
+
+Whether the phone can make requests now.
+
+`"ready"`, `"no_phone"` (no phone is with the clock) or `"update_app"` (the phone's app is too old to make them).
+
+It doesn't need `"net"` in `uses`, so a screen can say what's missing before anything is asked.
+
+Works in: live, draw
+
+Since API 11
+
+Returns string: `"ready"`, `"no_phone"` or `"update_app"`.
+
+```lua
+function screen.draw()
+  local phone = net.phone()
+  gfx.text(64, 10, phone == "ready" and "PHONE READY" or "NO PHONE", "fixed", "center")
+end
+```
+
+### `net.request(t) -> integer|nil, string|nil`
+
+Asks the phone to make a web request, and returns at once.
+
+The answer comes later, to `screen.response`.
+
+Needs `"net"` in manifest.json's `uses`, and the site in its `net`. A screen has up to 4 requests waiting at a time, so it makes at most 4 at once. After a quiet spell it may make 5 in all, the rest as answers come back, then one more every 1000 ms.
+
+A request that can't be made now gives nil and why: `"no_phone"` (no phone is with the clock), `"update_app"` (the phone's app is too old to make requests), `"not_allowed"` (the owner hasn't let this screen use the network), `"busy"` (too many at once, or the clock is installing an update: try again later) or `"too_big"` (its url, method, headers and body, as the phone gets them, come to more than 1024 bytes). A mistake in it, such as a site that isn't listed, is an error.
+
+In a header's value or the body, `{name}` is a secret only where name is the key of a secret the screen declares: a key secret's `to` must allow where the request goes, and an address secret there is an error. Braces around anything else, such as `{viewer}` in a GraphQL query, are sent as written.
+
+Works in: live
+
+Since API 11
+
+Arguments:
+
+- `t` (Request): The request.
+
+Returns:
+
+1. integer|nil: The request's ID, which its answer comes with, or nil.
+2. string|nil: Why it wasn't made, or nil.
+
+Note: Not in `exit`: the screen has closed by then, so its answer would have nowhere to go. A request there is an error.
+
+```lua
+local shown = "PRESS B"
+
+screen.nav = { B = "replay" }
+
+function screen.pressed(button)
+  if button ~= "B" then return end
+  local id, why = net.request({ url = "https://api.weather.gov/gridpoints/BOU/63,61/forecast" })
+  shown = id and "ASKING" or string.upper(why)
+end
+
+function screen.response(id, r)
+  local forecast = r.ok and r.status == 200 and json.decode(r.body)
+  local now = forecast and forecast.properties and forecast.properties.periods[1]
+  shown = now and (now.temperature .. " F") or "NO FORECAST"
+end
+
+function screen.draw()
+  gfx.text(64, 10, shown, "fixed", "center")
+end
+```
 
 ## saved
 
@@ -2507,7 +2576,7 @@ end
 
 Draws one moment of the screen's preview, the phone app's moving picture of it.
 
-It must depend on `t` alone: the clock draws the frames in any order, in a fresh copy of the screen that never runs `enter`, `update` or `draw`, with every setting at its default. The loop plays round and round, so make the last frame run on into the first. [Previews](https://docs.chrono944.com/guide/previews) has what it may call, its limits, and how to check it in the runner.
+It must depend on `t` alone: the clock draws the frames in any order, in a fresh copy of the screen that never runs `enter`, `update` or `draw`, with every setting at its default. The loop plays round and round, so make the last frame run on into the first. [Previews](https://docs.chrono944.com/guide/previews) has what it may call, its limits, and how to check it.
 
 Arguments:
 
@@ -2527,6 +2596,41 @@ screen.preview.length_ms = 4000
 
 function screen.preview.draw(t)
   gauge((1 - math.cos(t / 4000 * 2 * math.pi)) / 2)
+end
+```
+
+### `response(id, r)`
+
+Runs with the answer to one of the screen's web requests, before the next frame.
+
+Each request made with `net.request` gets one answer, or a reason it has none, as its own call with the same time limits as `update`. A request still waiting as the screen closes never gets one. It may make another request.
+
+Arguments:
+
+- `id` (integer): The ID `net.request` gave the request.
+- `r` (Answer): The answer.
+
+```lua
+local status = "PRESS B"
+
+screen.nav = { B = "replay" }
+
+function screen.pressed(button)
+  if button == "B" then
+    net.request({ url = "https://api.weather.gov/alerts/active?area=CO" })
+  end
+end
+
+function screen.response(id, r)
+  if r.ok then
+    status = "HTTP " .. r.status .. (r.cut and " CUT" or "")
+  else
+    status = string.upper(r.error)
+  end
+end
+
+function screen.draw()
+  gfx.text(64, 10, status, "fixed", "center")
 end
 ```
 
@@ -2585,6 +2689,17 @@ end
 ```
 
 ## Types
+
+### Answer
+
+What `screen.response` is given: the site's answer to a request, or why there's none.
+
+- `ok` (boolean): Whether the site answered, whatever its status: a 404 is an answer too.
+- `status` (integer|nil): The HTTP status, such as 200, when `ok`.
+- `body` (string|nil): The body as text when `ok`: as much of it as `max_answer` allows.
+- `cut` (boolean): Whether the body was longer than that, and was cut.
+- `ms` (integer): How long it took, in milliseconds.
+- `error` (string|nil): Why there's no answer, when not `ok`: `"network"` (the phone couldn't reach the site), `"refused"` (the phone wouldn't make it: a secret the owner hasn't filled in, or a site the add-on doesn't list; or the owner turned the add-on's network off while it waited), `"no_phone"` (the phone left first) or `"no_answer"` (none came back in time: the request's timeout and 5000 ms more, or too little of its timeout was left by the time the phone could take it).
 
 ### Font
 
@@ -2656,6 +2771,18 @@ end
 function screen.draw() end
 ```
 
+### Request
+
+What `net.request` takes: where a request goes, and what it says.
+
+- `url` (string): Required. `"https://"`, one of the sites manifest.json's `net` lists, then any path and query, such as `"https://api.weather.gov/points/39.74,-104.99"`; or `"{name}"`, an address secret the owner typed on the phone, then any path and query. A path and query are printable ASCII, with no spaces, braces or `#`: a url has no fragment.
+- `method` (string): `"GET"` (if left out), `"POST"`, `"PUT"`, `"PATCH"` or `"DELETE"`.
+- `headers` (table): Header names and their text, such as `{ Accept = "application/json" }`. The phone never sends Cookie, Cookie2, Host, Content-Length, Transfer-Encoding, Connection, Keep-Alive, Upgrade, TE, Trailer, Expect, or a name starting Proxy- or Sec-, however it's capitalized, so any of them is an error. `"{name}"` in a value, where name is the key of a secret the screen declares, is filled in by the phone where that secret's `to` allows. Any other braces are sent as written.
+- `body` (string): What the request sends, as text. A secret's `"{name}"` in it is filled in as in headers, and any other braces are sent as written, such as GraphQL's `'{"query":"{viewer{login}}"}'`. None for a `"GET"`.
+- `json` (any): A value to send as JSON instead of `body`, written as `json.encode` writes it, with a Content-Type of `application/json` unless `headers` gives one.
+- `timeout` (integer): How long the phone waits for the site, in ms: 1000 to 10,000, 10,000 if left out. It counts from this call: time a request spends waiting behind others for the phone comes out of it.
+- `max_answer` (integer): The most of the answer's body to read, in bytes: up to 32,768, 4096 if left out. A longer body is cut there.
+
 ### Screen
 
 The ready-made `screen` table, which main.lua fills in and returns nothing.
@@ -2679,6 +2806,7 @@ The top level that fills it in runs more than once, so it only says what the scr
 - `pressed` (function|nil): Runs for a tap of A, B or C, given the button.
 - `long_pressed` (function|nil): Runs when a hold's bar fills, given the button.
 - `settings_changed` (function|nil): Runs when the owner has changed one of its settings.
+- `response` (function|nil): Runs with the answer to a web request, given its ID and the Answer.
 
 ### Setting
 
@@ -2687,9 +2815,9 @@ One entry of the list `settings.declare` takes: a setting, a page or a section.
 Titles, help and units only ever show on the phone, so they can use any character but a zero byte; one like ° or é takes more than one byte. A text or choice setting's value is what the panel can draw: letters, digits, spaces and the usual symbols.
 
 - `key` (string): How the setting is read, as `settings.<key>`: a Lua name of up to 23 characters, not a keyword or `declare`. Required, and a page's too, which must differ from the keys of the pages beside it. A section has none.
-- `type` (string): Required: `"bool"`, `"number"`, `"choice"`, `"text"`, `"slider"`, `"pick"`, `"screen"`, `"time"`, `"date"`, `"page"` or `"section"`.
+- `type` (string): Required: `"bool"`, `"number"`, `"choice"`, `"text"`, `"slider"`, `"pick"`, `"screen"`, `"time"`, `"date"`, `"secret"`, `"page"` or `"section"`.
 - `title` (string): What the phone calls it, up to 32 bytes. Required, but for a section, whose title is its heading: a section with none has no words over it.
-- `default` (boolean|number|string): The value with nothing saved. Required for a setting, but for a screen, whose value is a screen's ID ([Opening another screen](https://docs.chrono944.com/guide/how-a-screen-runs)), and whose default is the menu's, `7d858bd9-4844-4ec6-b14e-f00f52619464`. It can be worked out in code. A pick's is one of its values; a time's is `"HH:MM"` and a date's `"YYYY-MM-DD"`.
+- `default` (boolean|number|string): The value with nothing saved. Required for a setting, but for a secret, which has none, and for a screen, whose value is a screen's ID ([Opening another screen](https://docs.chrono944.com/guide/how-a-screen-runs)), and whose default is the menu's, `7d858bd9-4844-4ec6-b14e-f00f52619464`. It can be worked out in code. A pick's is one of its values; a time's is `"HH:MM"` and a date's `"YYYY-MM-DD"`.
 - `help` (string): A line under the title on the phone, up to 100 bytes.
 - `min` (number|string): A number's or a slider's lowest, required for both. A date's earliest, `"2000-01-01"` if left out.
 - `max` (number|string): A number's or a slider's highest, required for both. A date's latest, `"2099-12-31"` if left out. Text's longest, 1 to 31 characters, 31 if left out.
@@ -2701,3 +2829,5 @@ Titles, help and units only ever show on the phone, so they can use any characte
 - `settings` (table): A page's or a section's, required: what's on it, a list like the one `settings.declare` takes, of one entry at least.
 - `icon` (string): A page's: the name of the phone app's icon for its row, such as `"gauge"`, `"sun"` or `"moon"`: letters, digits and underscores, up to 23 characters. One the phone app doesn't have shows as a plain one, so a name an older app doesn't know is safe.
 - `summary` (string): A page's: the key of a setting on it, or on a page inside it, whose value its row shows.
+- `address` (boolean): A secret's: `true` for an address the owner types, such as a server at home, which only a request's `url` may start with, as `"{key}/path"`. The clock never learns it. `"{key}"` in a request's headers or body is an error.
+- `to` (table): A secret's that isn't an address: where a request may carry it, in its headers or body as `"{key}"`. Up to 8 entries, each a site in manifest.json's `net` or the key of an address secret declared before it. A request that would take it anywhere else is an error. Braces around a word that isn't a secret's key, such as GraphQL's `{viewer{login}}`, are sent as written. Either kind of secret reads as `true` once the owner has filled it in on the phone, and `false` until then: what the owner typed stays on the phone.

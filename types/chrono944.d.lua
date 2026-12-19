@@ -211,7 +211,7 @@ ecu.warmup = false
 ---
 ---What has to be read belongs in y = 0 to 32: the hints cover y = 37 to 51 while they show ([Buttons](https://docs.chrono944.com/guide/buttons)).
 ---
----A text size is a height in pixels from 7 to 40, 12 if left out, or a face of letters all one width: `"fixed"` (Terminus Bold 16), `"fixed14"` or `"fixed20"`. `gfx.text` and `gfx.text_width` also take the clock face's own seven-segment digits, `"seg32"` and `"seg48"`, for numbers that look like the clock's: their digits are 25 and 37 pixels high, starting 4 and 6 pixels below the y given. [Designing a screen](https://docs.chrono944.com/guide/designing) says which to use. Check where text lands in the runner's picture: the runner draws every size as the clock does.
+---A text size is a height in pixels from 7 to 40, 12 if left out, or a face of letters all one width: `"fixed"` (Terminus Bold 16), `"fixed14"` or `"fixed20"`. `gfx.text` and `gfx.text_width` also take the clock face's own seven-segment digits, `"seg32"` and `"seg48"`, for numbers that look like the clock's: their digits are 25 and 37 pixels high, starting 4 and 6 pixels below the y given. [Designing a screen](https://docs.chrono944.com/guide/designing) says which to use. Check where text lands in the [Playground](https://docs.chrono944.com/playground): it draws every size as the clock does.
 ---
 ---Or give a Font where a size goes: `bundle.font` loads one of the screen's own, and every text call draws in its letters ([Bundles](https://docs.chrono944.com/guide/bundles)).
 ---
@@ -364,9 +364,36 @@ function gfx.text_width(text, size) end
 ---@type integer
 gfx.width = 0
 
+---JSON text to Lua values and back.
+---
+---For reading what a web request answers, and for writing what it sends. Strict JSON both ways: text that isn't JSON doesn't decode, and a value JSON can't spell doesn't encode. Works anywhere, in a preview too.
+---@class chrono944.json
+json = {}
+
+---The value JSON text spells, as Lua: for reading a web answer's `body`.
+---
+---Objects become tables keyed by their names, lists become tables numbered from 1, `null` becomes nil and `true` and `false` booleans. A number is an integer when it's whole and fits one, and a float otherwise. Lists and objects go 16 deep at most.
+---
+---Text that isn't JSON gives nil and the reason, such as `"unexpected character at byte 12"`.
+---
+---Note: A `null` in a list leaves its place empty, so `#` may not count past it.
+---@param text string The JSON, such as a web answer's `body`.
+---@return any|nil # The value, or nil when the text isn't JSON (or is `null`).
+---@return string|nil # Why it isn't JSON, or nil when it is.
+function json.decode(text) end
+
+---The JSON text for a Lua value: for a request's body, or to keep a table as text.
+---
+---A table numbered 1 to n with nothing else in it is written as a list; any other table, an empty one included, as an object, whose keys must all be text. nil is `null`. Lists and objects go 16 deep at most.
+---
+---A function, a table inside itself, a number that isn't finite or text that isn't UTF-8 is an error.
+---@param value any The value: nil, a boolean, a number, text or a table of these.
+---@return string # Its JSON, with no spaces.
+function json.encode(value) end
+
 ---Lines for finding out what a screen is doing.
 ---
----`log.warn` and `print` both write them. The runner prints them as they come. On the clock, the phone app's Developer mode shows the newest 4000 bytes of them on the screen's log, under why it last stopped, with a button to copy them, the screen showing or not. A line the same as the one just before it, while the screen shows, counts up rather than taking another. They're saved as the screen closes or stops, so everything printed since it opened is lost if the clock restarts while it shows: the log says why it stopped. Lua's own `warn` isn't there: use `log.warn`.
+---`log.warn` and `print` both write them. The [Playground](https://docs.chrono944.com/playground) shows them as they come. On the clock, the phone app's Developer mode shows the newest 4000 bytes of them on the screen's log, under why it last stopped, with a button to copy them, the screen showing or not. A line the same as the one just before it, while the screen shows, counts up rather than taking another. They're saved as the screen closes or stops, so everything printed since it opened is lost if the clock restarts while it shows: the log says why it stopped. Lua's own `warn` isn't there: use `log.warn`.
 ---@class chrono944.log
 log = {}
 
@@ -416,6 +443,38 @@ function media.text() end
 ---
 ---A press the phone's player can't take does nothing (see `can` in MediaState). If a call asks for more than one press, the last one counts.
 function media.toggle() end
+
+---Web requests, made for the screen by the owner's phone.
+---
+---The clock has no network of its own. A request goes to the phone app, which makes it and sends the answer back to `screen.response`. A screen can only reach the sites manifest.json's `net` lists, by https, and addresses the owner typed into its secret settings. When the owner adds the screen, the phone app shows those sites and asks whether it may use the network; the owner can change that at any time, and the phone app keeps a list of every request each screen made.
+---
+---Passwords, keys and addresses are secret settings (see Setting): the owner types them on the phone, which fills them into a request where it says `"{name}"`, and only where that secret's `to` allows. The clock and the screen never see them.
+---@class chrono944.net
+net = {}
+
+---Whether the phone can make requests now.
+---
+---`"ready"`, `"no_phone"` (no phone is with the clock) or `"update_app"` (the phone's app is too old to make them).
+---
+---It doesn't need `"net"` in `uses`, so a screen can say what's missing before anything is asked.
+---@return string # `"ready"`, `"no_phone"` or `"update_app"`.
+function net.phone() end
+
+---Asks the phone to make a web request, and returns at once.
+---
+---The answer comes later, to `screen.response`.
+---
+---Needs `"net"` in manifest.json's `uses`, and the site in its `net`. A screen has up to 4 requests waiting at a time, so it makes at most 4 at once. After a quiet spell it may make 5 in all, the rest as answers come back, then one more every 1000 ms.
+---
+---A request that can't be made now gives nil and why: `"no_phone"` (no phone is with the clock), `"update_app"` (the phone's app is too old to make requests), `"not_allowed"` (the owner hasn't let this screen use the network), `"busy"` (too many at once, or the clock is installing an update: try again later) or `"too_big"` (its url, method, headers and body, as the phone gets them, come to more than 1024 bytes). A mistake in it, such as a site that isn't listed, is an error.
+---
+---In a header's value or the body, `{name}` is a secret only where name is the key of a secret the screen declares: a key secret's `to` must allow where the request goes, and an address secret there is an error. Braces around anything else, such as `{viewer}` in a GraphQL query, are sent as written.
+---
+---Note: Not in `exit`: the screen has closed by then, so its answer would have nowhere to go. A request there is an error.
+---@param t Request The request.
+---@return integer|nil # The request's ID, which its answer comes with, or nil.
+---@return string|nil # Why it wasn't made, or nil.
+function net.request(t) end
 
 ---What a screen keeps for itself, from one time it opens to the next: a best lap, a count, a list.
 ---
@@ -575,6 +634,15 @@ function print(...) end
 ---@return any # What the file returned, or true if it returned nothing.
 function require(name) end
 
+---What `screen.response` is given: the site's answer to a request, or why there's none.
+---@class Answer
+---@field ok boolean Whether the site answered, whatever its status: a 404 is an answer too.
+---@field status integer|nil The HTTP status, such as 200, when `ok`.
+---@field body string|nil The body as text when `ok`: as much of it as `max_answer` allows.
+---@field cut boolean Whether the body was longer than that, and was cut.
+---@field ms integer How long it took, in milliseconds.
+---@field error string|nil Why there's no answer, when not `ok`: `"network"` (the phone couldn't reach the site), `"refused"` (the phone wouldn't make it: a secret the owner hasn't filled in, or a site the add-on doesn't list; or the owner turned the add-on's network off while it waited), `"no_phone"` (the phone left first) or `"no_answer"` (none came back in time: the request's timeout and 5000 ms more, or too little of its timeout was left by the time the phone could take it).
+
 ---A font `bundle.font` loaded, for the text calls.
 ---
 ---Give it where `gfx.text`, `gfx.text_width` and `gfx.marquee` take a size. Its fields are read, never set.
@@ -622,6 +690,16 @@ function require(name) end
 ---@field pinned boolean|nil True keeps the hints up for as long as the screen shows, for hints that say what the screen is doing now, such as play or pause. Then every press is the screen's.
 ---@field keep_y table|nil `{ first, last }`: a range of y, from 0 to 51, of the screen's own drawing to put back over the hint row. The hint row blacks out a margin round each icon, down to the panel's bottom; this range is drawn again after it, what you lit added to what it drew, so a line along the bottom stays whole under the icons: a song bar at y = 51 is `{ 51, 51 }`. `last` can't be less than `first`.
 
+---What `net.request` takes: where a request goes, and what it says.
+---@class Request
+---@field url string Required. `"https://"`, one of the sites manifest.json's `net` lists, then any path and query, such as `"https://api.weather.gov/points/39.74,-104.99"`; or `"{name}"`, an address secret the owner typed on the phone, then any path and query. A path and query are printable ASCII, with no spaces, braces or `#`: a url has no fragment.
+---@field method string `"GET"` (if left out), `"POST"`, `"PUT"`, `"PATCH"` or `"DELETE"`.
+---@field headers table Header names and their text, such as `{ Accept = "application/json" }`. The phone never sends Cookie, Cookie2, Host, Content-Length, Transfer-Encoding, Connection, Keep-Alive, Upgrade, TE, Trailer, Expect, or a name starting Proxy- or Sec-, however it's capitalized, so any of them is an error. `"{name}"` in a value, where name is the key of a secret the screen declares, is filled in by the phone where that secret's `to` allows. Any other braces are sent as written.
+---@field body string What the request sends, as text. A secret's `"{name}"` in it is filled in as in headers, and any other braces are sent as written, such as GraphQL's `'{"query":"{viewer{login}}"}'`. None for a `"GET"`.
+---@field json any A value to send as JSON instead of `body`, written as `json.encode` writes it, with a Content-Type of `application/json` unless `headers` gives one.
+---@field timeout integer How long the phone waits for the site, in ms: 1000 to 10,000, 10,000 if left out. It counts from this call: time a request spends waiting behind others for the phone comes out of it.
+---@field max_answer integer The most of the answer's body to read, in bytes: up to 32,768, 4096 if left out. A longer body is cut there.
+
 ---The ready-made `screen` table, which main.lua fills in and returns nothing.
 ---
 ---main.lua sets the screen's name and hints on it, and defines the functions the clock calls, as `function screen.draw()`.
@@ -639,6 +717,7 @@ function require(name) end
 ---@field pressed fun(button: string)|nil Runs for a tap of A, B or C, given the button.
 ---@field long_pressed fun(button: string)|nil Runs when a hold's bar fills, given the button.
 ---@field settings_changed fun(key: string)|nil Runs when the owner has changed one of its settings.
+---@field response fun(id: integer, r: Answer)|nil Runs with the answer to a web request, given its ID and the Answer.
 
 ---@class Screen.preview
 ---@field length_ms integer How long one loop is, in ms: more than 0, at most 20,000. 5000 if left out.
@@ -651,9 +730,9 @@ function require(name) end
 ---Titles, help and units only ever show on the phone, so they can use any character but a zero byte; one like ° or é takes more than one byte. A text or choice setting's value is what the panel can draw: letters, digits, spaces and the usual symbols.
 ---@class Setting
 ---@field key string How the setting is read, as `settings.<key>`: a Lua name of up to 23 characters, not a keyword or `declare`. Required, and a page's too, which must differ from the keys of the pages beside it. A section has none.
----@field type string Required: `"bool"`, `"number"`, `"choice"`, `"text"`, `"slider"`, `"pick"`, `"screen"`, `"time"`, `"date"`, `"page"` or `"section"`.
+---@field type string Required: `"bool"`, `"number"`, `"choice"`, `"text"`, `"slider"`, `"pick"`, `"screen"`, `"time"`, `"date"`, `"secret"`, `"page"` or `"section"`.
 ---@field title string What the phone calls it, up to 32 bytes. Required, but for a section, whose title is its heading: a section with none has no words over it.
----@field default boolean|number|string The value with nothing saved. Required for a setting, but for a screen, whose value is a screen's ID ([Opening another screen](https://docs.chrono944.com/guide/how-a-screen-runs)), and whose default is the menu's, `7d858bd9-4844-4ec6-b14e-f00f52619464`. It can be worked out in code. A pick's is one of its values; a time's is `"HH:MM"` and a date's `"YYYY-MM-DD"`.
+---@field default boolean|number|string The value with nothing saved. Required for a setting, but for a secret, which has none, and for a screen, whose value is a screen's ID ([Opening another screen](https://docs.chrono944.com/guide/how-a-screen-runs)), and whose default is the menu's, `7d858bd9-4844-4ec6-b14e-f00f52619464`. It can be worked out in code. A pick's is one of its values; a time's is `"HH:MM"` and a date's `"YYYY-MM-DD"`.
 ---@field help string A line under the title on the phone, up to 100 bytes.
 ---@field min number|string A number's or a slider's lowest, required for both. A date's earliest, `"2000-01-01"` if left out.
 ---@field max number|string A number's or a slider's highest, required for both. A date's latest, `"2099-12-31"` if left out. Text's longest, 1 to 31 characters, 31 if left out.
@@ -665,3 +744,5 @@ function require(name) end
 ---@field settings table A page's or a section's, required: what's on it, a list like the one `settings.declare` takes, of one entry at least.
 ---@field icon string A page's: the name of the phone app's icon for its row, such as `"gauge"`, `"sun"` or `"moon"`: letters, digits and underscores, up to 23 characters. One the phone app doesn't have shows as a plain one, so a name an older app doesn't know is safe.
 ---@field summary string A page's: the key of a setting on it, or on a page inside it, whose value its row shows.
+---@field address boolean A secret's: `true` for an address the owner types, such as a server at home, which only a request's `url` may start with, as `"{key}/path"`. The clock never learns it. `"{key}"` in a request's headers or body is an error.
+---@field to table A secret's that isn't an address: where a request may carry it, in its headers or body as `"{key}"`. Up to 8 entries, each a site in manifest.json's `net` or the key of an address secret declared before it. A request that would take it anywhere else is an error. Braces around a word that isn't a secret's key, such as GraphQL's `{viewer{login}}`, are sent as written. Either kind of secret reads as `true` once the owner has filled it in on the phone, and `false` until then: what the owner typed stays on the phone.

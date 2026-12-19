@@ -6,13 +6,20 @@ import { parseJson } from "./json.mjs";
 import { words } from "./words.mjs";
 
 export const MAX_MANIFEST_BYTES = 2048;
-export const API_VERSION = 10;
+export const API_VERSION = 11;
 export const MAX_MANIFEST_DEPTH = 4;
 export const MAX_MANIFEST_VALUES = 32;
 export const MANIFEST_TEXT = Object.freeze(["title", "description", "author", "version"]);
 // The most of a description the clock keeps, in bytes of UTF-8: a longer one is cut at a whole word.
 export const MAX_DESCRIPTION_BYTES = 255;
-export const KNOWN_FEATURES = Object.freeze(["ecu", "media"]);
+export const KNOWN_FEATURES = Object.freeze(["ecu", "media", "net"]);
+/** The api that brought web requests and a manifest's "net" (held to the firmware's by test/firmware.test.mjs). */
+export const NET_API_VERSION = 11;
+/** The most sites "net" lists, and a site's longest (held to the firmware's by test/firmware.test.mjs). */
+export const MAX_NET_HOSTS = 8;
+export const MAX_NET_HOST_CHARS = 63;
+/** What a site's host may never end in: names a phone finds on its own network, as the clock refuses them. */
+export const PRIVATE_HOST_ENDINGS = Object.freeze([".local", ".lan", ".internal", ".home.arpa", ".localdomain", ".localhost"]);
 /** The oldest api the clock runs (held to the firmware's by test/firmware.test.mjs): nothing older was published. */
 export const OLDEST_API_VERSION = 8;
 // An add-on's ID as the clock reads it: a UUID, in any case.
@@ -99,6 +106,47 @@ function textProblem(value) {
   return null;
 }
 
+/**
+ * Whether `host` is one a manifest's "net" may list, as the clock reads it:
+ * lowercase letters, digits, "-" and ".", with a dot; labels that aren't empty and don't start or end
+ * with "-"; a last label that isn't a number - all digits, or "0x" and hex digits, which a browser
+ * reads as an IPv4 address (WHATWG URL, "ends in a number") - so no IP address in any spelling; up to
+ * MAX_NET_HOST_CHARS; not localhost, nor ending in one of PRIVATE_HOST_ENDINGS.
+ * @param {string} host
+ */
+export function isNetHost(host) {
+  if (host.length === 0 || host.length > MAX_NET_HOST_CHARS || host === "localhost") return false;
+  if (!/^[a-z0-9.-]+$/.test(host)) return false;
+  const labels = host.split(".");
+  if (labels.length < 2) return false;
+  if (labels.some((label) => label.length === 0 || label.startsWith("-") || label.endsWith("-"))) return false;
+  if (/^([0-9]+|0x[0-9a-f]*)$/.test(/** @type {string} */ (labels.at(-1)))) return false;
+  return !PRIVATE_HOST_ENDINGS.some((ending) => host.endsWith(ending));
+}
+
+/**
+ * A manifest's "net" checked as the clock checks it, or a PackError.
+ * @param {JsonObject} manifest
+ * @param {number} api
+ * @param {readonly string[]} features
+ */
+function checkNet(manifest, api, features) {
+  const usesNet = features.includes("net");
+  if (("net" in manifest || usesNet) && api < NET_API_VERSION) throw new PackError(words.manifest.netNeedsApi(NET_API_VERSION));
+  if (!("net" in manifest)) return;
+  if (!usesNet) throw new PackError(words.manifest.netNeedsUses);
+  const net = manifest.net;
+  if (!Array.isArray(net) || net.length > MAX_NET_HOSTS) throw new PackError(words.manifest.netNotAList(MAX_NET_HOSTS));
+  /** @type {Set<string>} */
+  const seen = new Set();
+  for (const host of net) {
+    if (typeof host !== "string") throw new PackError(words.manifest.netNotAList(MAX_NET_HOSTS));
+    if (!isNetHost(host)) throw new PackError(words.manifest.netNotAHost(host, MAX_NET_HOST_CHARS));
+    if (seen.has(host)) throw new PackError(words.manifest.netNotAList(MAX_NET_HOSTS));
+    seen.add(host);
+  }
+}
+
 /** @param {JsonValue} value @returns {number} */
 function depthOf(value) {
   if (Array.isArray(value)) return 1 + Math.max(0, ...value.map(depthOf));
@@ -177,6 +225,7 @@ function checkManifest(data, added) {
   if (!Array.isArray(features) || !features.every((item) => typeof item === "string")) throw new PackError(words.manifest.notAListOfText(key));
   const unknown = [...new Set(/** @type {string[]} */ (features))].filter((f) => !KNOWN_FEATURES.includes(f)).sort();
   if (unknown.length > 0) throw new PackError(words.manifest.usesUnknown(unknown));
+  checkNet(manifest, api, /** @type {string[]} */ (features));
   for (const field of MANIFEST_TEXT) {
     if (field in manifest && typeof manifest[field] !== "string") throw new PackError(words.manifest.notText(field));
   }

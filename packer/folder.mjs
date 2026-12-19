@@ -21,8 +21,8 @@ export function unreadable(name, err) {
 }
 
 /**
- * Every file under `folder`, named as in a bundle. As the runner's findFiles: a link to a file is
- * followed, a link to a folder isn't, and a broken link or a loop is left out. Nothing hidden is
+ * Every file under `folder`, named as in a bundle, as the firmware's own tools find them (findFiles):
+ * a link to a file is followed, a link to a folder isn't, and a broken link or a loop is left out. Nothing hidden is
  * read at all, a file or a folder (pack() leaves them out anyway). One that can't be read is a
  * PackError naming it. Files that come to more than a clock could hold are a PackError before any is
  * read, so a big folder picked by mistake costs nothing.
