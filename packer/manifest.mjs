@@ -6,7 +6,7 @@ import { parseJson } from "./json.mjs";
 import { words } from "./words.mjs";
 
 export const MAX_MANIFEST_BYTES = 2048;
-export const API_VERSION = 11;
+export const API_VERSION = 12;
 export const MAX_MANIFEST_DEPTH = 4;
 export const MAX_MANIFEST_VALUES = 32;
 export const MANIFEST_TEXT = Object.freeze(["title", "description", "author", "version"]);

@@ -1,6 +1,6 @@
 # Chrono944 screen API
 
-The reference, from firmware 1.0.24-beta. Online: https://docs.chrono944.com
+The reference, from firmware 1.0.25-beta. Online: https://docs.chrono944.com
 
 # Getting started
 
@@ -2006,9 +2006,11 @@ Works in: live, draw
 
 Web requests, made for the screen by the owner's phone.
 
-The clock has no network of its own. A request goes to the phone app, which makes it and sends the answer back to `screen.response`. A screen can only reach the sites manifest.json's `net` lists, by https, and addresses the owner typed into its secret settings. When the owner adds the screen, the phone app shows those sites and asks whether it may use the network; the owner can change that at any time, and the phone app keeps a list of every request each screen made.
+The clock has no network of its own. A request goes to the phone app, which makes it and sends the answer back to `screen.response`. A screen can only reach the sites manifest.json's `net` lists, by https, and addresses the owner typed into its secret settings: https, or http to one on the owner's home network. When the owner adds the screen, the phone app shows those sites and asks whether it may use the network; the owner can change that at any time, and the phone app keeps a list of every request each screen made.
 
 Passwords, keys and addresses are secret settings (see Setting): the owner types them on the phone, which fills them into a request where it says `"{name}"`, and only where that secret's `to` allows. The clock and the screen never see them.
+
+A sign-in setting (see Setting) is for a site that has the owner sign in with OAuth 2.0 instead: the phone opens the site's own page in its browser, keeps the key the site gives it, renews it, and fills it in where the request says `"{name}"`, only where the sign-in's `to` allows, as it does a key secret.
 
 ### `net.phone() -> string`
 
@@ -2137,6 +2139,49 @@ False once the hints have hidden, or on a screen with none; always true while th
 
 Works in: live, draw
 
+### `screen.offer(key, options)`
+
+Offers the options of the filled choice `key`, which the owner then picks from on the phone.
+
+It works only in `screen.fill_choices` and the `screen.response` calls after it, for the key it was given. The phone lists the options in the order given, under their groups, and can search them. The one picked is what `settings.<key>` reads from then on - for a list's field, that item's - and the phone shows its title. An empty list says there's nothing to pick. Offering ends the copy of the screen it runs in.
+
+At most 500 options, in 64 KB as the phone receives them. A title, detail or group that's too long is cut, and a line break in one is a space.
+
+Works in: live
+
+Since API 12
+
+Arguments:
+
+- `key` (string): The filled choice's key, as `screen.fill_choices` was given it.
+- `options` (table): A list of tables, each with a `value`: plain text of 1 to 127 characters, no two the same, which is what's read. And maybe a `title`, what the phone shows (the value if left out), up to 48 bytes; a `detail`, a grey line beside it, up to 48 bytes; and a `group`, the heading it's listed under, up to 32 bytes.
+
+Note: It works in no other call, `exit` among them: the phone asks for options apart from the screen showing.
+
+```lua
+settings.declare {
+  { key = "station", type = "choice", filled = true, title = "Station" },
+}
+
+function screen.fill_choices(key)
+  net.request({ url = "https://api.weather.gov/stations?state=CO&limit=50" })
+end
+
+function screen.response(id, r)
+  local list = {}
+  local data = r.ok and json.decode(r.body)
+  for _, station in ipairs(data and data.features or {}) do
+    local p = station.properties
+    list[#list + 1] = { value = p.stationIdentifier, title = p.name, group = p.timeZone }
+  end
+  screen.offer("station", list)
+end
+
+function screen.draw()
+  gfx.text(64, 10, settings.station == "" and "NO STATION" or settings.station, "fixed", "center")
+end
+```
+
 ### `screen.switch_to(id [, page])`
 
 Switches to another screen once this call is over, with the fade the menu uses.
@@ -2172,15 +2217,17 @@ Declare them once at the top of main.lua with `settings.declare`, then read each
 
 A setting the owner changes reads its new value from the next frame. A screen that works something out from one redoes it in `settings_changed`.
 
-### `settings.<key> : boolean|number|string`
+### `settings.<key> : boolean|number|string|table`
 
 A declared setting's value, as the owner set it on the phone.
 
 It's always a value its declaration allows (see `settings.declare`). Reading a key that isn't declared, or any before `settings.declare`, is an error that names it. Settings are read-only: setting one is an error, since only the owner changes them.
 
+A list reads as a table of its items in the owner's order, each a table of its fields' values by their keys, as `settings.buttons[1].name`: empty until the owner adds one. It's a new table each time the owner changes the list. Read it, but don't change it.
+
 Works in: load, live, draw, preview
 
-Note: In a preview every setting reads its `default`, whatever the owner chose: the phone shows every clock the same picture.
+Note: In a preview every setting reads its `default`, whatever the owner chose, and a list reads empty: the phone shows every clock the same picture.
 
 ```lua
 settings.declare {
@@ -2518,6 +2565,35 @@ end
 function screen.draw() end
 ```
 
+### `fill_choices(key)`
+
+Runs when the owner opens one of the screen's filled choices on the phone, to fill its list.
+
+A filled choice is a `choice` declared with `filled = true` and no options of its own. This offers them, with `screen.offer`, here or from the `screen.response` of a web request made here. A list's field may be one too: the owner then picks for one item, and the key names the list and the field, such as `"buttons.device"`. It runs in a copy of the screen of its own, beside the one showing, with the owner's settings: nothing it does reaches the panel, and `enter`, `update` and `draw` never run in it. The copy ends once it offers, or after 15 seconds, and may make 10 web requests in all.
+
+When the options can't be had, such as a request that failed, offer nothing: the phone says it couldn't load them once the copy ends, at once if it stops with an error. An empty list says there's nothing to pick.
+
+Arguments:
+
+- `key` (string): The filled choice's key, or a list's and its field's joined by a dot.
+
+```lua
+settings.declare {
+  { key = "zone", type = "choice", filled = true, title = "Zone" },
+}
+
+function screen.fill_choices(key)
+  screen.offer(key, {
+    { value = "east", title = "Eastern" },
+    { value = "west", title = "Western", detail = "Pacific" },
+  })
+end
+
+function screen.draw()
+  gfx.text(64, 10, settings.zone == "" and "PICK A ZONE" or settings.zone, "fixed", "center")
+end
+```
+
 ### `long_pressed(button)`
 
 Runs when a hold of the screen's finishes, as its bar fills, before that frame's `update`.
@@ -2807,6 +2883,7 @@ The top level that fills it in runs more than once, so it only says what the scr
 - `long_pressed` (function|nil): Runs when a hold's bar fills, given the button.
 - `settings_changed` (function|nil): Runs when the owner has changed one of its settings.
 - `response` (function|nil): Runs with the answer to a web request, given its ID and the Answer.
+- `fill_choices` (function|nil): Runs when the phone opens a filled choice, to offer its options. A screen that declares one needs it.
 
 ### Setting
 
@@ -2814,20 +2891,30 @@ One entry of the list `settings.declare` takes: a setting, a page or a section.
 
 Titles, help and units only ever show on the phone, so they can use any character but a zero byte; one like ° or é takes more than one byte. A text or choice setting's value is what the panel can draw: letters, digits, spaces and the usual symbols.
 
+A sign-in reads as `true` once the owner has signed in on the phone, and `false` until then or once the sign-in ends. In a request's headers or body, `"{key}"` is its key, filled in by the phone as a key secret's is, such as `Authorization = "Bearer {key}"`. The phone renews the key when the site gave it the means to; the screen and the clock never see it.
+
 - `key` (string): How the setting is read, as `settings.<key>`: a Lua name of up to 23 characters, not a keyword or `declare`. Required, and a page's too, which must differ from the keys of the pages beside it. A section has none.
-- `type` (string): Required: `"bool"`, `"number"`, `"choice"`, `"text"`, `"slider"`, `"pick"`, `"screen"`, `"time"`, `"date"`, `"secret"`, `"page"` or `"section"`.
+- `type` (string): Required: `"bool"`, `"number"`, `"choice"`, `"text"`, `"slider"`, `"pick"`, `"screen"`, `"time"`, `"date"`, `"secret"`, `"sign_in"`, `"list"`, `"page"` or `"section"`.
 - `title` (string): What the phone calls it, up to 32 bytes. Required, but for a section, whose title is its heading: a section with none has no words over it.
-- `default` (boolean|number|string): The value with nothing saved. Required for a setting, but for a secret, which has none, and for a screen, whose value is a screen's ID ([Opening another screen](https://docs.chrono944.com/guide/how-a-screen-runs)), and whose default is the menu's, `7d858bd9-4844-4ec6-b14e-f00f52619464`. It can be worked out in code. A pick's is one of its values; a time's is `"HH:MM"` and a date's `"YYYY-MM-DD"`.
+- `default` (boolean|number|string): The value with nothing saved. Required for a setting, but for a secret, a sign-in, a list or a filled choice, which have none, and for a screen, whose value is a screen's ID ([Opening another screen](https://docs.chrono944.com/guide/how-a-screen-runs)), and whose default is the menu's, `7d858bd9-4844-4ec6-b14e-f00f52619464`. It can be worked out in code. A pick's is one of its values; a time's is `"HH:MM"` and a date's `"YYYY-MM-DD"`.
 - `help` (string): A line under the title on the phone, up to 100 bytes.
+- `info` (string): Any setting's or section's: the name of a Markdown file in the screen's bundle, such as `"help/units.md"`, that the phone shows when the owner taps the (i) beside it. Up to 4096 bytes of UTF-8 text: paragraphs, `**bold**`, `*italic*`, lists of lines starting `- ` and links as `[words](https://...)`, which open in the phone's browser with their site shown. Anything else shows as written. A name that doesn't end in `.md`, a file the bundle doesn't have, one that's bigger, or a link to anything but an `https://` address is an error. The Packer warns of any `.md` file that breaks these rules.
 - `min` (number|string): A number's or a slider's lowest, required for both. A date's earliest, `"2000-01-01"` if left out.
-- `max` (number|string): A number's or a slider's highest, required for both. A date's latest, `"2099-12-31"` if left out. Text's longest, 1 to 31 characters, 31 if left out.
+- `max` (number|string): A number's or a slider's highest, required for both. A date's latest, `"2099-12-31"` if left out. Text's longest, 1 to 31 characters, 31 if left out. A list's most items, 1 to 16, 16 if left out: a screen's lists hold 16 items between them.
 - `step` (number): What one press of - or + moves a number by, or one notch a slider: 1 if left out. Its decimals are the number's: a step of 0.05 keeps two. With decimals, a number has at most 7 digits.
 - `units` (string): Shown after a number or a slider, up to 8 bytes, such as `"rpm"` or `"°C"`.
-- `options` (table): A choice's or a pick's 2 to 16 options. A choice's each have a `value`, plain text of up to 23 characters, which is what's read, and a `title`, which the phone shows. A pick's each have a number `value`, a `title`, and maybe a `summary`, what its row shows while it's picked (up to 32 bytes), and a `note`, a grey line under it (up to 100 bytes). A pick's values may have up to 7 decimals and 7 digits in all, and no two may be the same.
+- `options` (table): A choice's or a pick's 2 to 16 options, but for a filled choice, which has none: the screen offers them. A choice's each have a `value`, plain text of up to 23 characters, which is what's read, and a `title`, which the phone shows. A pick's each have a number `value`, a `title`, and maybe a `summary`, what its row shows while it's picked (up to 32 bytes), and a `note`, a grey line under it (up to 100 bytes). A pick's values may have up to 7 decimals and 7 digits in all, and no two may be the same.
+- `filled` (boolean): A choice's: `true` for a filled choice, whose options the screen offers when the owner opens it on the phone (`screen.fill_choices`), so they can come from a web request. It has no `options` and no `default`: it reads `""` until the owner picks one, then that option's value. A screen declares at most 4, and any field of its lists may be one too.
 - `max_from` (string): A slider's: the key of a slider declared before it. This one then reads no higher than that one, and the phone stops it there, but what the owner set is kept: raise the other again and it's back.
 - `shown_while` (string): Any setting's, page's or section's: the key of a `bool` declared before it. The phone shows this one only while that switch is on. It reads the same either way.
 - `settings` (table): A page's or a section's, required: what's on it, a list like the one `settings.declare` takes, of one entry at least.
 - `icon` (string): A page's: the name of the phone app's icon for its row, such as `"gauge"`, `"sun"` or `"moon"`: letters, digits and underscores, up to 23 characters. One the phone app doesn't have shows as a plain one, so a name an older app doesn't know is safe.
-- `summary` (string): A page's: the key of a setting on it, or on a page inside it, whose value its row shows.
+- `summary` (string): A page's: the key of a setting on it, or on a page inside it, whose value its row shows. A filled choice's row shows the title of the option picked; a list has no value to show, so naming one is an error.
 - `address` (boolean): A secret's: `true` for an address the owner types, such as a server at home, which only a request's `url` may start with, as `"{key}/path"`. The clock never learns it. `"{key}"` in a request's headers or body is an error.
-- `to` (table): A secret's that isn't an address: where a request may carry it, in its headers or body as `"{key}"`. Up to 8 entries, each a site in manifest.json's `net` or the key of an address secret declared before it. A request that would take it anywhere else is an error. Braces around a word that isn't a secret's key, such as GraphQL's `{viewer{login}}`, are sent as written. Either kind of secret reads as `true` once the owner has filled it in on the phone, and `false` until then: what the owner typed stays on the phone.
+- `to` (table): A secret's that isn't an address: where a request may carry it, in its headers or body as `"{key}"`. Up to 8 entries, each a site in manifest.json's `net` or the key of an address secret declared before it. A request that would take it anywhere else is an error. Braces around a word that isn't a secret's key, such as GraphQL's `{viewer{login}}`, are sent as written. Either kind of secret reads as `true` once the owner has filled it in on the phone, and `false` until then: what the owner typed stays on the phone. A sign-in's `to` is required, and says the same for its key.
+- `authorize_url` (string): A sign-in's, required: the site's page where the owner signs in, which the phone opens in its browser. `"https://"` and a site in manifest.json's `net`, or `"{key}"` of an address secret declared before it, then any path and query, up to 192 characters, such as `"{home}/auth/authorize"`. The phone adds OAuth 2.0's own parameters, with PKCE, and the site sends the owner back to `https://get.chrono944.com/auth/<id>`, `<id>` being the screen's own from manifest.json: give the site that as the screen's redirect address. So its query can't set `response_type`, `client_id`, `redirect_uri`, `state`, `code_challenge` or `code_challenge_method`.
+- `token_url` (string): A sign-in's, required: where the phone trades what the site sent back for the key, and later renews it, written as `authorize_url` is. One that starts with an address secret starts with the same one as `authorize_url`, so what the site sends back goes only to it.
+- `client_id` (string): A sign-in's, required: what the site calls the screen, up to 128 characters of printable ASCII with no spaces. A site that also wants a client secret can't be signed in to: the secret would ship with every copy of the screen.
+- `scopes` (table): A sign-in's: what it asks the site to let it do, up to 16, each up to 64 characters with no spaces, such as `{ "read" }`. Left out, the site decides.
+- `fields` (table): A list's, required: what each of its items has, 1 to 8 settings like the ones `settings.declare` takes, each with its own `key`, `title` and `default`. Any type but `"screen"`, `"secret"`, `"sign_in"` and `"list"`, with no `shown_while` or `max_from`. Their keys are the list's own, so another setting may have the same. The owner adds, reorders and removes items on the phone, and sets each item's fields on a page of its own.
+- `noun` (string): A list's: what the phone calls one item, such as `"button"`, up to 32 bytes. Its page then says "Add button" and "Remove button".

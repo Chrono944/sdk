@@ -217,6 +217,16 @@ export const words = Object.freeze({
     },
   }),
 
+  // A help file (help.mjs), said after its name as the clock says it. The Packer warns of one that breaks
+  // them, as "help/units.md is over 4096 bytes: a setting naming it as its info won't load".
+  help: Object.freeze({
+    empty: "is empty",
+    tooBig: (/** @type {number} */ max) => `is over ${max} bytes`,
+    notText: "isn't UTF-8 text",
+    linkNotHttps: "has a link that doesn't start with https://",
+    warning: (/** @type {string} */ name, /** @type {string} */ problem) => `${name} ${problem}: a setting naming it as its info won't load`,
+  }),
+
   // A zip of a screen's folder, picked on the Packer page (zip.mjs).
   zip: Object.freeze({
     notAZip: "That file isn't a zip of a screen's folder",

@@ -23,6 +23,7 @@
 import { FONT_SUFFIX, IMAGE_SUFFIX, assetProblem } from "./assets.mjs";
 import { PackError } from "./errors.mjs";
 import { convertFont, isFontName } from "./font.mjs";
+import { helpProblem, isHelpName } from "./help.mjs";
 import { IMAGE_MODES, convertImage, isImageName } from "./image.mjs";
 import { convertJson, isJsonName } from "./json.mjs";
 import { descriptionWarning, packedManifest } from "./manifest.mjs";
@@ -32,6 +33,7 @@ import { zip } from "./zip.mjs";
 export { PackError } from "./errors.mjs";
 export { IMAGE_MODES } from "./image.mjs";
 export { API_VERSION, KNOWN_FEATURES, MANIFEST_TEXT, MAX_DESCRIPTION_BYTES, MAX_MANIFEST_BYTES, MAX_MANIFEST_DEPTH, MAX_MANIFEST_VALUES, MAX_NET_HOST_CHARS, MAX_NET_HOSTS, NET_API_VERSION, OLDEST_API_VERSION, PRIVATE_HOST_ENDINGS, isNetHost, withNewId } from "./manifest.mjs";
+export { HELP_ENDING, MAX_HELP_BYTES, helpProblem } from "./help.mjs";
 export { unzip, zip } from "./zip.mjs";
 
 export const MAX_ENTRIES = 32;
@@ -113,6 +115,8 @@ export async function pack(files, options = {}) {
     } else {
       const problem = assetProblem(name, bytes);
       if (problem) throw new PackError(`${name} ${problem}`);
+      const helpWarning = isHelpName(name) ? helpProblem(bytes) : null;
+      if (helpWarning) warnings.push(words.help.warning(name, helpWarning));
     }
   }
   const warning = descriptionWarning(manifest);
