@@ -1,6 +1,6 @@
 # Chrono944 screen API
 
-The reference, from firmware 1.0.25-beta. Online: https://docs.chrono944.com
+The reference, from firmware 1.0.26-beta. Online: https://docs.chrono944.com
 
 # Getting started
 
@@ -304,7 +304,7 @@ Reading `screen.nav` back gives the same Image.
 
 ## When the hints hide
 
-The hints hide after 5 seconds with nothing pressed. The press that brings them back does nothing else, and the screen never sees it, so the driver never presses a button without seeing what it does. Holding A still runs A's hold, home or the screen's `A_hold`: the hints come up as it's held, so its icon and bar show what it does.
+The hints hide after 5 seconds with nothing pressed. A tap that brings them back does nothing else, and the screen never sees it, so the driver never taps a button without seeing what it does. A hold still runs, on any button: the hints come up as it's held, so its icon and bar show what it does.
 
 `pinned = true` keeps the hints up for as long as the screen shows. It's for a screen whose hints say what it's doing now, such as play or pause. Then every press is the screen's.
 
