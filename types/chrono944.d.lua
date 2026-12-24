@@ -99,6 +99,98 @@ buttons = {}
 ---@return boolean # True while it's down.
 function buttons.is_down(button) end
 
+---The screen's own distance counters, counted by the owner's phone.
+---
+---Needs `"distance"` in manifest.json's `uses`. The phone works out how far the car goes from its own location, only while it's with the clock and the key is on, and tells the clock the distance alone: a screen never gets where the car is, its route or its speed. The numbers move in steps, a few times each minute. As the owner adds the screen, the phone app says it counts distance and asks for the phone's location; without it the screen isn't added. A screen that also makes web requests may wait for a person to review it before it's published.
+---
+---A counter is a name and a distance, such as an odometer and a trip, and every counter counts the same drives. They keep counting while other screens show, and are kept through the key being turned off, restarts and new versions of the screen. No other screen can see them, and they go when the owner removes the screen. A counter starts to count once the screen sets or resets it, or, from the moment the screen is added, when it's declared as a `"distance"` setting (see Setting), which the owner also sees in the phone app.
+---
+---What a screen sets is seen at once by `distance.read`. The clock writes counters to flash at most every 30 seconds while they change, and as the screen closes and the clock sleeps, so a power cut can lose that much of what the screen itself set. The phone sends its total for the drive again, so the distance driven isn't lost with it.
+---
+---Distance from a phone's location is close to what the car's own odometer counts, and not the same. Don't call it the car's recorded mileage.
+---@class chrono944.distance
+distance = {}
+
+---Whether distance is being counted for this screen now, or why not.
+---
+---The first of these that's so:
+---
+---`"key_off"`: the key is off.
+---
+---`"no_phone"`: no phone is with the clock, or one has only just connected.
+---
+---`"update_app"`: the phone's app is too old to count distance.
+---
+---`"paused"`: the phone can't use its location now, or the owner hasn't let this screen count.
+---
+---`"counting"`: the phone is counting.
+---
+---It doesn't need `"distance"` in `uses`.
+---
+---Note: In a preview it's `"counting"`.
+---@return string # `"key_off"`, `"no_phone"`, `"update_app"`, `"paused"` or `"counting"`.
+function distance.counting() end
+
+---How far this drive has come, or nil with no drive open.
+---
+---A drive opens when the phone starts counting. It ends once the phone has been away, or the key off, for 2 minutes: one back sooner goes on with the same drive. It's what this screen has counted, so a screen added part way through a drive has less of it than the drive is long. It's nil too while the owner hasn't let this screen count, whatever others do.
+---
+---Note: In a preview it reads 68,400 meters.
+---@return integer|nil # Meters this drive, or nil.
+---@return integer|nil # The same in tenths of the owner's unit, cut as `distance.read` cuts them, or nil.
+function distance.drive() end
+
+---How far one of the screen's counters has come.
+---
+---A counter that has never been set, reset or declared as a setting reads `0, 0`, and reading one doesn't make it. A change made earlier in the same call is seen at once. `settings.<key>` gives the same meters for a counter that's a `"distance"` setting.
+---
+---Note: In a preview a counter reads 68,400 meters, or 198,684,300 if it's a setting the owner may set, always in miles.
+---@param name string Its name: a letter or `_`, then letters, digits and `_`, up to 23 characters, and not a word Lua keeps for itself.
+---@return integer # Meters, at most 2,147,483,647, where it stops.
+---@return integer # The same in tenths of the owner's unit, a mile or a kilometer as `system.units` says. Cut, never rounded, so `tenths // 10` never shows a mile that hasn't been driven yet.
+function distance.read(name) end
+
+---Takes one of the screen's counters back to 0, which counts on from there.
+---
+---It's `distance.set(name, 0)`: a reset trip goes on counting. A name that isn't a counter yet becomes one.
+---
+---Note: Not in `draw`: change a counter in `update` or where a button is handled.
+---@param name string Its name, as `distance.read` takes it.
+function distance.reset(name) end
+
+---Sets one of the screen's counters, which counts on from there.
+---
+---A new name makes a new counter. A screen has up to 8, its `"distance"` settings among them, and keeps each for good: a counter is only given back when the owner removes the screen. So keep a counter's name from one version of the screen to the next.
+---
+---Note: Not in `draw`: change a counter in `update` or where a button is handled.
+---@param name string Its name, as `distance.read` takes it.
+---@param meters integer Where to count on from: 0 to 2,147,483,647 meters.
+function distance.set(name, meters) end
+
+---The screen's own list of past drives: when each started, and how far it was.
+---
+---Needs `"drives"` in manifest.json's `uses`, with or without `"distance"`. Drives are counted by the owner's phone as `distance` says, and the owner is asked for the phone's location the same way. The list starts with the first drive after the screen is added, and keeps the last 1000: a new one then replaces the oldest. It's kept through restarts and new versions of the screen, and goes when the owner removes the screen.
+---
+---The phone keeps the route of each drive and shows it to the owner on a map. A route never leaves the phone, and a screen can't ask for one. The owner can delete a drive in the phone app, which takes it off this list and leaves the counters as they are.
+---@class chrono944.drives
+drives = {}
+
+---How many past drives are kept.
+---
+---Note: In a preview it's 5.
+---@return integer # 0 to 1000. The drive open now isn't one until it ends.
+function drives.count() end
+
+---Some of the past drives, newest first.
+---
+---The drives move up a place when one ends, and when the owner deletes one in the phone app.
+---
+---Note: In a preview they're 5 made-up drives.
+---@param first integer Where to start: 1 is the newest.
+---@param count? integer|nil How many, 1 to 16: 16 if left out.
+---@return Drive[] # A new list each time: fewer than asked past the oldest, and an empty one after it.
+function drives.read(first, count) end
+
 ---Live readings from the car's engine computer.
 ---
 ---Needs `"ecu"` in manifest.json's `uses`, which also keeps the engine computer connected while the screen shows. Each reading is a field: the latest value, or nil when there's no reading or the latest is more than 3 seconds old. Show nil as something other than zero: it means no reading, not a reading of 0.
@@ -656,6 +748,16 @@ function require(name) end
 ---@field ms integer How long it took, in milliseconds.
 ---@field error string|nil Why there's no answer, when not `ok`: `"network"` (the phone couldn't reach the site), `"refused"` (the phone wouldn't make it: a secret the owner hasn't filled in, or a site the add-on doesn't list; or the owner turned the add-on's network off while it waited), `"no_phone"` (the phone left first) or `"no_answer"` (none came back in time: the request's timeout and 5000 ms more, or too little of its timeout was left by the time the phone could take it).
 
+---One of the past drives `drives.read` gives.
+---@class Drive
+---@field year integer|nil The local date it started, in full: 2027. These five are nil when the clock didn't know the time.
+---@field month integer|nil 1 to 12.
+---@field day integer|nil 1 to 31.
+---@field hour integer|nil The local time it started, 0 to 23.
+---@field minute integer|nil 0 to 59.
+---@field meters integer How far it was, in meters.
+---@field tenths integer The same in tenths of the owner's unit, cut as `distance.read` cuts them.
+
 ---A font `bundle.font` loaded, for the text calls.
 ---
 ---Give it where `gfx.text`, `gfx.text_width` and `gfx.marquee` take a size. Its fields are read, never set.
@@ -743,12 +845,14 @@ function require(name) end
 ---
 ---Titles, help and units only ever show on the phone, so they can use any character but a zero byte; one like ° or é takes more than one byte. A text or choice setting's value is what the panel can draw: letters, digits, spaces and the usual symbols.
 ---
+---A distance is one of the screen's counters, named by its `key`: declaring it makes the counter, which starts at 0 and counts from then on, before the screen is ever opened. It needs `"distance"` in manifest.json's `uses`. It reads as the counter's whole meters, as `distance.read` does, so it moves as the car does. `settings_changed` runs for it only when the owner sets or resets it. The phone shows it in the owner's units, and the first one declared is the screen's line on the app's Home when it has no `summary`.
+---
 ---A sign-in reads as `true` once the owner has signed in on the phone, and `false` until then or once the sign-in ends. In a request's headers or body, `"{key}"` is its key, filled in by the phone as a key secret's is, such as `Authorization = "Bearer {key}"`. The phone renews the key when the site gave it the means to; the screen and the clock never see it.
 ---@class Setting
 ---@field key string How the setting is read, as `settings.<key>`: a Lua name of up to 23 characters, not a keyword or `declare`. Required, and a page's too, which must differ from the keys of the pages beside it. A section has none.
----@field type string Required: `"bool"`, `"number"`, `"choice"`, `"text"`, `"slider"`, `"pick"`, `"screen"`, `"time"`, `"date"`, `"secret"`, `"sign_in"`, `"list"`, `"page"` or `"section"`.
+---@field type string Required: `"bool"`, `"number"`, `"choice"`, `"text"`, `"slider"`, `"pick"`, `"screen"`, `"time"`, `"date"`, `"secret"`, `"sign_in"`, `"list"`, `"distance"`, `"page"` or `"section"`.
 ---@field title string What the phone calls it, up to 32 bytes. Required, but for a section, whose title is its heading: a section with none has no words over it.
----@field default boolean|number|string The value with nothing saved. Required for a setting, but for a secret, a sign-in, a list or a filled choice, which have none, and for a screen, whose value is a screen's ID ([Opening another screen](https://docs.chrono944.com/guide/how-a-screen-runs)), and whose default is the menu's, `7d858bd9-4844-4ec6-b14e-f00f52619464`. It can be worked out in code. A pick's is one of its values; a time's is `"HH:MM"` and a date's `"YYYY-MM-DD"`.
+---@field default boolean|number|string The value with nothing saved. Required for a setting, but for a secret, a sign-in, a list, a distance or a filled choice, which have none, and for a screen, whose value is a screen's ID ([Opening another screen](https://docs.chrono944.com/guide/how-a-screen-runs)), and whose default is the menu's, `7d858bd9-4844-4ec6-b14e-f00f52619464`. It can be worked out in code. A pick's is one of its values; a time's is `"HH:MM"` and a date's `"YYYY-MM-DD"`.
 ---@field help string A line under the title on the phone, up to 100 bytes.
 ---@field info string Any setting's or section's: the name of a Markdown file in the screen's bundle, such as `"help/units.md"`, that the phone shows when the owner taps the (i) beside it. Up to 4096 bytes of UTF-8 text: paragraphs, `**bold**`, `*italic*`, lists of lines starting `- ` and links as `[words](https://...)`, which open in the phone's browser with their site shown. Anything else shows as written. A name that doesn't end in `.md`, a file the bundle doesn't have, one that's bigger, or a link to anything but an `https://` address is an error. The Packer warns of any `.md` file that breaks these rules.
 ---@field min number|string A number's or a slider's lowest, required for both. A date's earliest, `"2000-01-01"` if left out.
@@ -768,5 +872,7 @@ function require(name) end
 ---@field token_url string A sign-in's, required: where the phone trades what the site sent back for the key, and later renews it, written as `authorize_url` is. One that starts with an address secret starts with the same one as `authorize_url`, so what the site sends back goes only to it.
 ---@field client_id string A sign-in's, required: what the site calls the screen, up to 128 characters of printable ASCII with no spaces. A site that also wants a client secret can't be signed in to: the secret would ship with every copy of the screen.
 ---@field scopes table A sign-in's: what it asks the site to let it do, up to 16, each up to 64 characters with no spaces, such as `{ "read" }`. Left out, the site decides.
----@field fields table A list's, required: what each of its items has, 1 to 8 settings like the ones `settings.declare` takes, each with its own `key`, `title` and `default`. Any type but `"screen"`, `"secret"`, `"sign_in"` and `"list"`, with no `shown_while` or `max_from`. Their keys are the list's own, so another setting may have the same. The owner adds, reorders and removes items on the phone, and sets each item's fields on a page of its own.
+---@field fields table A list's, required: what each of its items has, 1 to 8 settings like the ones `settings.declare` takes, each with its own `key`, `title` and `default`. Any type but `"screen"`, `"secret"`, `"sign_in"`, `"list"` and `"distance"`, with no `shown_while` or `max_from`. Their keys are the list's own, so another setting may have the same. The owner adds, reorders and removes items on the phone, and sets each item's fields on a page of its own.
 ---@field noun string A list's: what the phone calls one item, such as `"button"`, up to 32 bytes. Its page then says "Add button" and "Remove button".
+---@field edit string A distance's, required: what the owner may do to its counter on the phone. `"set"` lets them type a distance, `"reset"` only take it back to 0, and `"none"` only see it. The screen can set and reset the counter whichever it is.
+---@field ask boolean A distance's with `edit = "set"`: `true` for the phone to ask where the counter starts as the add-on is added, such as what the car's odometer reads now. It asks for one with the key `odometer` as the car's mileage, and for any other by its `title`.

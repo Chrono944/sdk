@@ -23,6 +23,8 @@
 - [anim](https://docs.chrono944.com/anim): The sums behind fades, slides and scrolling text.
 - [bundle](https://docs.chrono944.com/bundle): Reads the screen's own files: text, pictures, fonts and data.
 - [buttons](https://docs.chrono944.com/buttons): The three buttons, A, B and C, read as they are now.
+- [distance](https://docs.chrono944.com/distance): The screen's own distance counters, counted by the owner's phone.
+- [drives](https://docs.chrono944.com/drives): The screen's own list of past drives: when each started, and how far it was.
 - [ecu](https://docs.chrono944.com/ecu): Live readings from the car's engine computer.
 - [gfx](https://docs.chrono944.com/gfx): Draws on the clock's panel: shapes, text, images and effects.
 - [json](https://docs.chrono944.com/json): JSON text to Lua values and back.

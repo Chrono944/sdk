@@ -58,6 +58,8 @@ export const words = Object.freeze({
       `net in manifest.json names ${JSON.stringify(host)}, which isn't a public site's host: lowercase, with a dot, up to ${most} characters, no scheme, port or path`,
     netNeedsUses: `net in manifest.json needs "net" in uses`,
     netNeedsApi: (/** @type {number} */ api) => `net in manifest.json needs api ${api} or newer`,
+    // "distance" or "drives" in its uses, before the api that brought them.
+    distanceNeedsApi: (/** @type {number} */ api) => `distance and drives in manifest.json need api ${api} or newer`,
     // A warning: a description longer than the clock keeps.
     descriptionCut: (/** @type {number} */ size, /** @type {number} */ max) =>
       `description in manifest.json is ${size} bytes, and Chrono944 keeps ${max} (about 250 characters): it will cut it at a whole word`,
