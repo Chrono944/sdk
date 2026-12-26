@@ -564,7 +564,7 @@ function net.phone() end
 ---
 ---In a header's value or the body, `{name}` is a secret only where name is the key of a secret the screen declares: a key secret's `to` must allow where the request goes, and an address secret there is an error. Braces around anything else, such as `{viewer}` in a GraphQL query, are sent as written.
 ---
----Note: Not in `exit`: the screen has closed by then, so its answer would have nowhere to go. A request there is an error.
+---Note: Not in `exit`, where a request is an error: the screen may never run again to have its answer. Ask in `resumed` instead.
 ---@param t Request The request.
 ---@return integer|nil # The request's ID, which its answer comes with, or nil.
 ---@return string|nil # Why it wasn't made, or nil.
@@ -825,10 +825,11 @@ function require(name) end
 ---@field nav Nav|nil The hint row's icons and holds. With none there's no hint row, and the screen gets every tap, as no press is needed to wake the hints; holding A still goes home.
 ---@field summary string|nil The line the phone app shows under the screen's name: up to 31 characters of plain text. It can depend on the settings. A summary that's wrong never stops the screen: it just means no line, and the reason goes in the screen's log.
 ---@field preview Screen.preview The phone app's moving picture of the screen, there from the start. Until it has a `draw` there's no preview, and the phone app shows an empty window. A preview that's wrong never stops the screen either.
----@field enter fun()|nil Runs as the screen opens.
+---@field enter fun()|nil Runs as the screen starts.
+---@field resumed fun()|nil Runs as the screen shows again, going on from where it was left.
 ---@field update fun(dt: integer)|nil Runs once a frame, before `draw`.
 ---@field draw fun() Draws the screen, once a frame. Required.
----@field exit fun()|nil Runs as the screen closes.
+---@field exit fun()|nil Runs as the screen is left.
 ---@field pressed fun(button: string)|nil Runs for a tap of A, B or C, given the button.
 ---@field long_pressed fun(button: string)|nil Runs when a hold's bar fills, given the button.
 ---@field settings_changed fun(key: string)|nil Runs when the owner has changed one of its settings.

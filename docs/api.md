@@ -1,6 +1,6 @@
 # Chrono944 screen API
 
-The reference, from firmware 1.0.27-beta. Online: https://docs.chrono944.com
+The reference, from firmware 1.0.28-beta. Online: https://docs.chrono944.com
 
 # Getting started
 
@@ -101,7 +101,7 @@ The top level of `main.lua` is everything outside its functions. It fills in the
 
 - when the clock checks the add-on, before adding it;
 - when the clock starts, and when the add-on's file changes;
-- each time the screen opens;
+- when the screen opens, unless it goes on from where it was left ([below](#when-its-left));
 - after its settings change, once no Lua screen is showing.
 
 So the top level should only work out what the screen says about itself: its settings, its name, its hints. It can declare and read settings, load the bundle's own modules with `require` and its data with `bundle.json`, measure text with `gfx.text_width`, use `anim`, `print`, `log`, `system.firmware()` and `system.api()`, and read the panel's size: [All calls](https://docs.chrono944.com/all) marks everything that works there as Load. Anything not marked Load raises an error such as `bundle.read can't run while the screen is loading: call it from enter, update or draw`. Draw in `draw`, and build tables and read files in `enter`.
@@ -129,12 +129,13 @@ end
 | `menu_name` | The screen's name in the clock's menu, up to 15 characters: that's what the menu fits at its smallest size, and what the phone app shows. A longer one stops the screen as it loads, and the log says why |
 | `nav` | The hints over A, B and C, and their holds ([Buttons](https://docs.chrono944.com/guide/buttons)). Leave it out to disable the nav icons |
 | `summary` | A short description of the screen, up to 31 characters |
-| `enter` | The screen has just opened |
+| `enter` | The screen has just opened, from the top |
 | `pressed(button)` | A tap of `"A"`, `"B"` or `"C"`, before that frame's `update` ([Buttons](https://docs.chrono944.com/guide/buttons)) |
 | `long_pressed(button)` | A button's hold, when its bar fills |
 | `update(dt)` | Runs every frame before `draw`. `dt` is how many milliseconds have really gone by |
-| `exit` | The screen is closing. Keep it short |
-| `settings_changed(key)` | The owner changed a setting while the screen showed ([Settings](https://docs.chrono944.com/guide/settings)) |
+| `exit` | The driver is leaving the screen. Keep it short |
+| `resumed` | The screen shows again, going on from where it was left ([below](#when-its-left)) |
+| `settings_changed(key)` | The owner changed a setting while the screen showed, or while it was away ([Settings](https://docs.chrono944.com/guide/settings)) |
 | `preview` | The phone app's moving picture of the screen, there from the start ([Previews](https://docs.chrono944.com/guide/previews)) |
 
 `menu_name` and `summary` can depend on settings, as above. The top level runs again after a setting changes, so they follow it.
@@ -149,7 +150,8 @@ Once the top level has run:
 
 1. `enter()` runs, then `update(0)` straight after it, so the first `draw` finds everything ready.
 2. Every frame, up to 60 a second: `settings_changed(key)` for each setting the owner has just changed, then `pressed` or `long_pressed` for each press, then `update(dt)`, then `draw()`. When no time has passed, such as as the screen fades in, `pressed`, `long_pressed` and `update` wait for the next frame.
-3. `exit()` runs when the screen closes.
+3. `exit()` runs when the driver leaves the screen.
+4. When the screen shows again, `settings_changed(key)` runs for each setting changed meanwhile, then `resumed()`, then `update(0)` before the first `draw`, and the frames go on.
 
 `dt` is real time, and a slow frame can bring many times the usual at once. Keep time by adding up `dt`, never by counting frames.
 
@@ -159,19 +161,46 @@ Time stands still inside a call: `time.uptime()` and `time.localtime()` give the
 
 A call past 500 ms, or a load of `main.lua` past 2 seconds, is stopped, and the screen with it. That's the most, not the aim: [Limits](https://docs.chrono944.com/guide/limits) gives a budget.
 
-## When it closes
+## When it's left
 
-The screen closes when the driver leaves it, and also when a notice or a pairing code covers it. Everything it had goes then: its variables, its tables, the pictures it loaded. Next time it opens, it starts again from the top level.
+The driver leaves the screen for another, or a notice or a pairing code covers it. `exit` runs, and the screen stands still: no call runs, and no time passes for it. When it shows again it goes on from there, with every variable, table and picture it had. `enter` doesn't run again. `resumed` runs if the screen has one, and the first `update` after it counts none of the time away.
 
-Only settings, the screen's [timers](https://docs.chrono944.com/timer) and its [saved values](https://docs.chrono944.com/saved) are kept: the owner changes settings, the timers keep counting whatever shows, and saved values are the screen's own to keep (below).
+`time.uptime()` and `time.localtime()` do move on while the screen is away. A movement worked out from `time.uptime()` jumps when the screen comes back; one that adds up `dt` doesn't. Use `resumed` for what may be out of date, such as asking a site again. In CYCLE, a screen that uses the web gets its `resumed`, and the answers to what it asks, up to 5 seconds before it shows:
 
-`__gc` finalizers don't run when the screen closes, because its memory is freed all at once. Put anything that has to happen in `exit`, but nothing it asks of the clock: another screen, the hints and the phone's player are done once a call is over, and after `exit` the screen has closed. What it changes of its timers and saved values is kept, as in any call.
+```lua panel
+local shown, back = 0, 0
 
-The clock writes saved values to its storage 5 minutes after they change, and at once as the screen closes and before the clock sleeps. A crash, a power cut or a restart the phone asks for can lose up to the last 5 minutes of them, and the last 10 seconds of a timer's changes.
+function screen.update(dt)
+  shown = shown + dt
+end
+
+function screen.resumed()
+  back = back + 1
+end
+
+function screen.draw()
+  gfx.text(64, 4, "SHOWN " .. shown // 1000 .. " s", 14, "center")
+  gfx.text(64, 26, "CAME BACK " .. back, 14, "center")
+end
+```
+
+The screen can also start again from the top level instead, with nothing it had. That happens:
+
+- after the clock turns off or restarts;
+- after the screen stopped with an error;
+- after its file is updated, or the owner changes whether it may use the network;
+- when the clock needs its memory. The screen left longest ago goes first;
+- every time, if `manifest.json` has `"resume": false`.
+
+So keep anything that matters in [saved values](https://docs.chrono944.com/saved). They're kept whatever happens, as are settings and the screen's [timers](https://docs.chrono944.com/timer), which count whatever shows.
+
+`exit` runs every time the screen is left, and after it the screen may go on or never run again. So don't let go of what `draw` needs there. `__gc` finalizers don't run when a screen's memory is freed, because it's freed all at once. Ask nothing of the clock in `exit`: another screen and the phone's player are done once a call is over, and by then the screen has gone. What it changes of its timers, its saved values and its hints is kept, as in any call.
+
+The clock writes saved values to its storage 5 minutes after they change, and at once as the screen is left and before the clock sleeps. A crash, a power cut or a restart the phone asks for can lose up to the last 5 minutes of them, and the last 10 seconds of a timer's changes.
 
 ## Keeping values
 
-`saved` is a table the clock keeps for the screen. Set a field, and it's there the next time the screen opens, after the key has been off. It keeps booleans, numbers, text and tables of them, up to 4000 bytes packed: [saved](https://docs.chrono944.com/saved) has the rules.
+`saved` is a table the clock keeps for the screen. Set a field, and it's there the next time the screen opens, even after the key has been off. It keeps booleans, numbers, text and tables of them, up to 4000 bytes packed: [saved](https://docs.chrono944.com/saved) has the rules.
 
 ```lua panel
 function screen.enter()
@@ -197,6 +226,7 @@ A table taken from `saved` and changed in place is kept too, checked as the call
 | Engine gauges | `c58cf32f-07f8-426b-bd5f-cede8dc1caac` |
 | Media | `a77f66ee-9c61-478f-95bc-068fd678e25f` |
 | GIF | `64782283-ff53-4b09-b7d9-461bcba0f7fa` |
+| Cycle | `757e9c43-ec47-4f6f-8dc9-92ac2c3ccd9c` |
 | Settings | `910510e1-6728-4135-b5d3-ecc1fc42fa90` |
 
 A screen setting reads as one of these IDs too ([Settings](https://docs.chrono944.com/guide/settings)).
@@ -986,7 +1016,7 @@ end
 
 Lua frees what nothing uses any more, a little at a time. Making new tables or long strings every frame keeps it busy, and that costs time later, so build what you can once in `enter` and reuse it.
 
-`__gc` finalizers run while the screen is open, but not when it closes, because its memory is freed all at once. Use `exit` for anything that has to happen.
+`__gc` finalizers run while the screen shows, but not when its memory is freed, because it's freed all at once. Use `exit` for anything that has to happen as the screen is left.
 
 ## Recursion
 
@@ -1060,7 +1090,8 @@ The brief carries the design rules. Beyond them, the points an assistant most of
 - **Settings change while the screen shows.** Anything worked out from one in `enter` is worked out again in `settings_changed`. A setting's `key` is what its value is saved under, so renaming it starts it again from its default. Keep the list short.
 - **A preview's `draw(t)` depends on `t` alone**, on factory settings, and its last frame runs on into its first.
 - **Each call is small.** A call is stopped at 500 ms, and the clock is far slower than a computer: under 100,000 Lua instructions a frame in the Playground's count. No new tables every frame, no file read every frame.
-- **`__gc` doesn't run when the screen closes.** Cleanup goes in `exit`.
+- **A screen that's left goes on later from where it was.** `exit` runs each time it's left, and `resumed`, not `enter`, as it shows again. So `exit` never throws away what `draw` needs. It can start again from the top too, so what matters goes in `saved`.
+- **`__gc` doesn't run when a screen's memory is freed.** What has to happen goes in `exit`.
 - **List in `uses` only what it uses.** The owner sees the list before adding the screen.
 
 [Designing a screen](https://docs.chrono944.com/guide/designing) ends with a list of checks to run before sharing a screen. The clock won't catch a broken screen for you: it refuses only a file it can't take at all, and adds anything else, which the phone app says stopped working if it fails. The Playground is where to find that out.
@@ -2273,7 +2304,7 @@ Returns:
 1. integer|nil: The request's ID, which its answer comes with, or nil.
 2. string|nil: Why it wasn't made, or nil.
 
-Note: Not in `exit`: the screen has closed by then, so its answer would have nowhere to go. A request there is an error.
+Note: Not in `exit`, where a request is an error: the screen may never run again to have its answer. Ask in `resumed` instead.
 
 ```lua
 local shown = "PRESS B"
@@ -2768,13 +2799,13 @@ end
 
 ### `exit()`
 
-Runs as the screen closes. Keep it short.
+Runs each time the screen is left. Keep it short.
 
-Everything the screen holds is lost then, and `__gc` finalizers don't run, so do here anything that has to happen. What a call asks of the clock, such as opening another screen, isn't done from `exit`: by then the screen has closed. What it changes of its timers, its counters and `saved` is kept, as in any call.
+The screen may go on later from where it is ([resumed](https://docs.chrono944.com/callbacks/resumed)), or never run again, and `__gc` finalizers don't run then, so do here anything that has to happen. What a call asks of the clock, such as opening another screen, isn't done from `exit`: by then the screen has been left. What it changes of its timers, its counters, `saved` and its hints is kept, as in any call.
 
 ```lua
 function screen.exit()
-  print("closed at", time.uptime())
+  print("left at", time.uptime())
 end
 
 function screen.draw() end
@@ -2894,7 +2925,7 @@ end
 
 Runs with the answer to one of the screen's web requests, before the next frame.
 
-Each request made with `net.request` gets one answer, or a reason it has none, as its own call with the same time limits as `update`. A request still waiting as the screen closes never gets one. It may make another request.
+Each request made with `net.request` gets one answer, or a reason it has none, as its own call with the same time limits as `update`. A screen that's been left gets its answers once it shows again. It may make another request.
 
 Arguments:
 
@@ -2925,11 +2956,35 @@ function screen.draw()
 end
 ```
 
+### `resumed()`
+
+Runs as the screen shows again, going on from where it was left.
+
+A screen that's left is paused: nothing of it runs, and it keeps everything it holds. Shown again, it carries on, and `enter` doesn't run a second time. The next `update` isn't given the time it was away, so what counts with `dt` goes on from where it stood, while `time.uptime` has moved on. This is the place to bring up to date what may have changed, such as asking a site again. A setting changed meanwhile has had its `settings_changed` first.
+
+In CYCLE, a screen that uses the web gets this up to 5 seconds before it shows, once, and its answers as they come, so its first frame has them. Nothing else of it runs until then. A press that puts its turn off can bring another. The first time, the screen is opened a turn early, with its `enter`, and then gets `resumed` like any other, unless its `enter` has only just run, so before it has ever been drawn.
+
+An answer to a request made before the screen was left comes first, to `response`.
+
+A screen starts from the top again, with `enter` and without this, once the clock has been turned off, the screen has stopped, its add-on or its permission to use the web has changed, or its memory was needed for another. So whatever it can't do without belongs in `enter` too. One that should always start from the top says `"resume": false` in manifest.json.
+
+```lua
+local visits = 1
+
+function screen.resumed()
+  visits = visits + 1
+end
+
+function screen.draw()
+  gfx.text(64, 8, tostring(visits), 20, "center")
+end
+```
+
 ### `settings_changed(key)`
 
-Runs when the owner has changed one of the screen's settings while it shows.
+Runs when the owner has changed one of the screen's settings.
 
-It runs at the start of the next frame, before `update`, once for each setting whose value changed, with every new value already in place. A screen that reads its settings in `draw` doesn't need it: it's for one that works something out from a setting.
+It runs at the start of the next frame, before `update`, once for each setting whose value changed, with every new value already in place. For a change made while the screen was left, it runs as the screen comes back, before `resumed`. A screen that reads its settings in `draw` doesn't need it: it's for one that works something out from a setting.
 
 Arguments:
 
@@ -2965,7 +3020,7 @@ Frames come up to 60 a second, and `update` is skipped in a frame when no time h
 
 Arguments:
 
-- `dt` (integer): Milliseconds that have really gone by: 0 only in the call right after `enter`.
+- `dt` (integer): Milliseconds that have really gone by: 0 only as the screen shows, in the call right after `enter` and in the first after it was left.
 
 ```lua
 local x = 0
@@ -3102,10 +3157,11 @@ The top level that fills it in runs more than once, so it only says what the scr
 - `preview.fps` (integer): Frames a second, from 1 to 20. 20 if left out.
 - `preview.still_ms` (integer): The moment of the loop shown while the rest loads, and with the phone set to reduce motion, in ms. Less than `length_ms`; 0 if left out.
 - `preview.draw` (function): Draws one moment of the loop.
-- `enter` (function|nil): Runs as the screen opens.
+- `enter` (function|nil): Runs as the screen starts.
+- `resumed` (function|nil): Runs as the screen shows again, going on from where it was left.
 - `update` (function|nil): Runs once a frame, before `draw`.
 - `draw` (function): Draws the screen, once a frame. Required.
-- `exit` (function|nil): Runs as the screen closes.
+- `exit` (function|nil): Runs as the screen is left.
 - `pressed` (function|nil): Runs for a tap of A, B or C, given the button.
 - `long_pressed` (function|nil): Runs when a hold's bar fills, given the button.
 - `settings_changed` (function|nil): Runs when the owner has changed one of its settings.

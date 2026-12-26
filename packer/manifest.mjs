@@ -6,7 +6,7 @@ import { parseJson } from "./json.mjs";
 import { words } from "./words.mjs";
 
 export const MAX_MANIFEST_BYTES = 2048;
-export const API_VERSION = 13;
+export const API_VERSION = 14;
 export const MAX_MANIFEST_DEPTH = 4;
 export const MAX_MANIFEST_VALUES = 32;
 export const MANIFEST_TEXT = Object.freeze(["title", "description", "author", "version"]);
@@ -17,6 +17,8 @@ export const KNOWN_FEATURES = Object.freeze(["ecu", "media", "net", "distance", 
 export const NET_API_VERSION = 11;
 /** The api that brought "distance" and "drives", what the phone counts of the car's miles (held to the firmware's by test/firmware.test.mjs). */
 export const DISTANCE_API_VERSION = 13;
+/** The api that brought a manifest's "resume" (held to the firmware's by test/firmware.test.mjs). */
+export const RESUME_API_VERSION = 14;
 /** The most sites "net" lists, and a site's longest (held to the firmware's by test/firmware.test.mjs). */
 export const MAX_NET_HOSTS = 8;
 export const MAX_NET_HOST_CHARS = 63;
@@ -34,6 +36,7 @@ export const BUILT_IN_SCREEN_IDS = new Set([
   "c58cf32f-07f8-426b-bd5f-cede8dc1caac",
   "a77f66ee-9c61-478f-95bc-068fd678e25f",
   "64782283-ff53-4b09-b7d9-461bcba0f7fa",
+  "757e9c43-ec47-4f6f-8dc9-92ac2c3ccd9c",
   "910510e1-6728-4135-b5d3-ecc1fc42fa90",
 ]);
 
@@ -159,6 +162,17 @@ function checkDistance(api, features) {
   throw new PackError(words.manifest.distanceNeedsApi(DISTANCE_API_VERSION));
 }
 
+/**
+ * "resume", checked as the clock checks it, or a PackError.
+ * @param {JsonObject} manifest
+ * @param {number} api
+ */
+function checkResume(manifest, api) {
+  if (!("resume" in manifest)) return;
+  if (api < RESUME_API_VERSION) throw new PackError(words.manifest.resumeNeedsApi(RESUME_API_VERSION));
+  if (typeof manifest.resume !== "boolean") throw new PackError(words.manifest.resumeNotABoolean);
+}
+
 /** @param {JsonValue} value @returns {number} */
 function depthOf(value) {
   if (Array.isArray(value)) return 1 + Math.max(0, ...value.map(depthOf));
@@ -239,6 +253,7 @@ function checkManifest(data, added) {
   if (unknown.length > 0) throw new PackError(words.manifest.usesUnknown(unknown));
   checkNet(manifest, api, /** @type {string[]} */ (features));
   checkDistance(api, /** @type {string[]} */ (features));
+  checkResume(manifest, api);
   for (const field of MANIFEST_TEXT) {
     if (field in manifest && typeof manifest[field] !== "string") throw new PackError(words.manifest.notText(field));
   }
